@@ -1,4 +1,5 @@
 const express = require('express');
+const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const qrcode = require('qrcode');
@@ -15,6 +16,7 @@ try {
 }
 
 const app = express();
+app.use(cors({ origin: true }));   // allow GitHub Pages frontend to call backend API when backend is reachable
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));

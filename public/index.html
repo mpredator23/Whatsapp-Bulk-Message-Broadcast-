@@ -471,6 +471,11 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+// GitHub Pages hanya menyajikan frontend. Kalau halaman dibuka dari *.github.io,
+// API diarahkan ke backend lokal http://localhost:3000 (atau `window.WA_API_BASE` / `window.BACKEND_URL` bila diset).
+const API_BASE = (window.WA_API_BASE || window.BACKEND_URL || '')
+  || (/\.github\.io$/i.test(window.location.hostname) ? 'http://localhost:3000' : '');
+function appUrl(path) { return API_BASE + path; }
 let sheetRecipients = [];   // hasil terbaru dari Google Sheet
 let manualRecipients = [];  // nomor yang ditambahkan manual
 let recipients = [];        // gabungan sheet + manual
@@ -508,7 +513,7 @@ function setStatus(status) {
 }
 
 async function api(path, opts) {
-  const res = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts));
+  const res = await fetch(appUrl(path), Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts));
   return res.json();
 }
 
@@ -566,7 +571,7 @@ $('btnTheme').onclick = () => {
 // inisialisasi dari preferensi tersimpan (default Terang)
 try { applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'light'); } catch (e) { applyTheme('light'); }
 
-$('btnReadMe').onclick = () => { window.open('/api/readme.pdf', '_blank'); };  // Read Me -> otomatis PDF
+$('btnReadMe').onclick = () => { window.open(appUrl('/api/readme.pdf'), '_blank'); };  // Read Me -> otomatis PDF
 
 // ---------- Input Manual: tabel + tools sederhana (Excel-like) ----------
 let manualTableData = { columns: ['Nomor Telpon', 'Nama'], rows: [['', ''], ['', ''], ['', ''], ['', ''], ['', '']] };  // maksimal tampilan 5 baris (scroll kalau >5)
@@ -615,7 +620,7 @@ async function importFileWithSheet(file, sheetName) {
     fd.append('file', file);
     fd.append('countryCode', '62');
     if (sheetName) fd.append('sheetName', sheetName);
-    const res = await fetch('/api/import/file', { method: 'POST', body: fd });
+    const res = await fetch(appUrl('/api/import/file'), { method: 'POST', body: fd });
     const d = await res.json();
     if (!d.ok) throw new Error(d.error);
     // 1 file beberapa sheet + kolom per sheet dalam SATU popup. Pilih sheet di popup.
@@ -1219,7 +1224,7 @@ async function loadReport(jobId) {
     $('reportCard').classList.remove('hidden');
     $('btnDownloadPdf').onclick = () => {
       const a = document.createElement('a');
-      a.href = '/api/jobs/' + encodeURIComponent(jobId) + '/report.pdf';
+      a.href = appUrl('/api/jobs/' + encodeURIComponent(jobId) + '/report.pdf');
       a.download = `laporan-wa-${jobId}.pdf`;
       document.body.appendChild(a);
       a.click();

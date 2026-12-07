@@ -506,7 +506,7 @@ window.fetch = async (url, opts) => {
 async function checkAuthenticated() {
   if (!getToken()) { showLogin(); return; }
   try {
-    const r = await _fetch(appUrl('/api/auth/me'));
+    const r = await _fetch(API_BASE + '/api/auth/me', { headers: { Authorization: 'Bearer ' + getToken() } });
     if (!r.ok) { localStorage.removeItem(TOKEN_KEY); showLogin('Sesi berakhir, silakan login.'); return; }
     revealApp();
   } catch (e) { showLogin('Gagal koneksi API backend.'); }

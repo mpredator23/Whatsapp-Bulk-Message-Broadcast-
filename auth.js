@@ -72,8 +72,20 @@ function requireAuth(req, res, next) {
   next();
 }
 
+// Cookie hanya dipakai untuk membuka halaman (navigasi browser tidak bisa kirim header Bearer).
+// API tetap hanya menerima Bearer/?token, jadi cookie tidak membuka celah CSRF ke /api.
+const COOKIE = 'wa_session';
+function cookieFrom(req) {
+  const m = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(COOKIE + '='));
+  return m ? decodeURIComponent(m.slice(COOKIE.length + 1)) : '';
+}
+function setSessionCookie(req, res, token) {
+  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  res.append('Set-Cookie', `${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${TOKEN_TTL_MS / 1000}${secure ? '; Secure' : ''}`);
+}
+
 function requireWebAuth(req, res, next) {
-  if (readToken(tokenFrom(req)) && dbReady) return next();
+  if (dbReady && (readToken(cookieFrom(req)) || readToken(tokenFrom(req)))) return next();
   res.redirect(302, '/login.html');
 }
 
@@ -91,7 +103,9 @@ function install(app, express) {
       const ok = await bcrypt.compare(password, row ? row.password_hash : '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvali');
       if (!row || !ok) return fail();
       attempts.delete(ip);
-      res.json({ ok: true, token: makeToken(row), username: row.username });
+      const token = makeToken(row);
+      setSessionCookie(req, res, token);
+      res.json({ ok: true, token, username: row.username });
     } catch (e) {
       console.error('[AUTH] login error', e.message);
       res.status(500).json({ ok: false, error: 'Kesalahan server.' });
@@ -100,7 +114,12 @@ function install(app, express) {
 
   app.get('/api/auth/me', (req, res) => {
     const d = readToken(tokenFrom(req));
-    if (!d) return res.status(401).json({ ok: false });
+    if (!d) {
+      res.append('Set-Cookie', `${COOKIE}=; Path=/; Max-Age=0`);
+      return res.status(401).json({ ok: false });
+    }
+    // token di localStorage valid tapi cookie belum ada (login lama) -> pasang cookie agar / bisa dibuka
+    if (!readToken(cookieFrom(req))) setSessionCookie(req, res, tokenFrom(req));
     res.json({ ok: true, username: d.u });
   });
 

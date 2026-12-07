@@ -14,7 +14,8 @@ Website lokal untuk mengirim pesan WhatsApp secara massal (broadcast) satu klik,
    (Dependensi utama termasuk multer dan xlsx untuk fitur impor file Excel/CSV.)
 2. Buka browser dan akses alamat: http://localhost:3000
 
-**GitHub Pages**: halaman web repo dideploy ke https://mpredator23.github.io/Whatsapp-Bulk-Message-Broadcast-/ . GitHub Pages menampilkan frontend `public/`. Untuk fungsi penuh (WhatsApp, Google Sheet, Import File, `/api/*`, kirim pesan, README PDF), hubungkan ke backend lokal/server/Railway. **Backend URL (Railway/server API)** `backendUrl`. **Railway URL contoh** `https://<service>.up.railway.app`. Simpan `localStorage.WA_API_BASE`, query `?api=`, `window.WA_API_BASE`, `window.BACKEND_URL`. GitHub Pages hanya statis.
+**GitHub Pages**: halaman web repo dideploy ke https://mpredator23.github.io/Whatsapp-Bulk-Message-Broadcast-/ . GitHub Pages menampilkan frontend `public/`. Untuk fungsi penuh (WhatsApp, Google Sheet, Import File, `/api/*`, kirim pesan, README PDF), hubungkan ke backend lokal/server/Railway. **Backend URL (Railway/server API)** `backendUrl`. **Railway URL contoh** `https://<service>.up.railway.app`. 
+**Railway production** `https://whatsapp-bulk-message-broadcast-production.up.railway.app`. Simpan `localStorage.WA_API_BASE`, query `?api=`, `window.WA_API_BASE`, `window.BACKEND_URL`. GitHub Pages hanya statis.
 
 ========================================================================
 2. PANDUAN PENGGUNAAN (ALUR KERJA)

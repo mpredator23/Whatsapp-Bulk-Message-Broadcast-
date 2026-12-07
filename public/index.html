@@ -488,6 +488,7 @@ const $ = (id) => document.getElementById(id);
 // Prioritas: `window.WA_API_BASE` / `window.BACKEND_URL` > kotak Backend URL / localStorage > query `?api=` >
 // GitHub Pages fallback local backend http://localhost:3000. Untuk Railway, isi Backend URL https://<service>.up.railway.app.
 let API_BASE = '';
+const RAILWAY_API_BASE = 'https://whatsapp-bulk-message-broadcast-production.up.railway.app';
 function savedApiBase() { try { return localStorage.getItem('WA_API_BASE') || localStorage.getItem('BACKEND_URL') || ''; } catch (e) { return ''; } }
 function queryApiBase() { try { return new URLSearchParams(window.location.search).get('api') || ''; } catch (e) { return ''; } }
 function setApiBase(v, reload) {
@@ -496,8 +497,15 @@ function setApiBase(v, reload) {
   showConnectionError && showConnectionError('');
   if (reload) location.reload();
 }
-API_BASE = (window.WA_API_BASE || window.BACKEND_URL || savedApiBase() || queryApiBase() || '')
-  || (/\.github\.io$/i.test(window.location.hostname) ? 'http://localhost:3000' : '');
+const IS_GITHUB_PAGES = /\.github\.io$/i.test(window.location.hostname);
+let savedBase = (savedApiBase() || '').trim().replace(/\/$/, '');
+// migrasi frontend GitHub Pages yang sempat menyimpan localhost; pakai Railway sebagai backend production.
+if (IS_GITHUB_PAGES && savedBase === 'http://localhost:3000') {
+  savedBase = '';
+  try { localStorage.removeItem('WA_API_BASE'); localStorage.removeItem('BACKEND_URL'); } catch (e) {}
+}
+API_BASE = (window.WA_API_BASE || window.BACKEND_URL || savedBase || queryApiBase() || '')
+  || (IS_GITHUB_PAGES ? RAILWAY_API_BASE : '');
 API_BASE = API_BASE.trim().replace(/\/$/, '');
 function appUrl(path) { return API_BASE + path; }
 let sheetRecipients = [];   // hasil terbaru dari Google Sheet

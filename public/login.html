@@ -16,6 +16,14 @@
   button { padding:10px 16px; border:none; border-radius:8px; font-weight:700; cursor:pointer; background:var(--green); color:#fff; }
   button:disabled { opacity:.55; cursor:not-allowed; }
   .err { color:var(--danger); font-size:13px; min-height:16px; white-space:pre-wrap; }
+  .google-login { display:flex; flex-direction:column; gap:10px; padding:0 0 12px; border-bottom:1px solid #e5e7eb; margin-bottom:2px; }
+  .google-login-btn { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; color:var(--text); background:var(--card); font-weight:700; text-decoration:none; }
+  .google-login-btn:hover { background:#f8fafc; }
+  .google-mark { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; border:1px solid #dadce0; color:#4285F4; font-weight:800; }
+  .form-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .form-actions button { flex:1; }
+  .register-link { color:var(--green); font-weight:700; text-decoration:none; padding:10px 4px; white-space:nowrap; }
+  .register-link:hover { text-decoration:underline; }
 </style>
 </head>
 <body>
@@ -23,12 +31,21 @@
   <h1>Login</h1>
   <p>Masuk untuk memakai WhatsApp Broadcast. Sesi terpisah per akun.</p>
   <form id="loginForm">
+    <div class="google-login" id="googleLogin">
+      <a class="google-login-btn" id="googleLoginBtn" href="#">
+        <span class="google-mark">G</span>
+        <span>Masuk dengan Google</span>
+      </a>
+    </div>
     <label for="loginUser">Username</label>
     <input id="loginUser" name="username" autocomplete="username" required />
     <label for="loginPass">Password</label>
     <input id="loginPass" name="password" type="password" autocomplete="current-password" required />
     <div class="err" id="loginErr"></div>
-    <button id="submitBtn" type="submit">Masuk</button>
+    <div class="form-actions">
+      <button id="submitBtn" type="submit">Masuk</button>
+      <a id="registerLink" class="register-link" href="#">Daftar</a>
+    </div>
   </form>
 </main>
 <script>
@@ -36,6 +53,33 @@ const $ = (id) => document.getElementById(id);
 const API_BASE = /github\.io$/.test(location.hostname) ? 'https://whatsapp-bulk-message-broadcast-production.up.railway.app' : '';
 const TOKEN_KEY = 'wa_token';
 try { document.documentElement.setAttribute('data-theme', localStorage.getItem('wa_bulk_theme') || 'light'); } catch (e) {}
+
+// token dari Google OAuth return
+try {
+  const params = new URLSearchParams(location.search);
+  const queryToken = params.get('token') || '';
+  if (queryToken) {
+    localStorage.setItem(TOKEN_KEY, queryToken);
+    history.replaceState({}, document.title, location.pathname);   // jangan tinggalkan token di URL
+  }
+} catch (e) {}
+
+// `Daftar`: register akun baru (username/email + password)
+let registerMode = false;
+if ($('registerLink')) $('registerLink').onclick = (e) => {
+  e.preventDefault();
+  registerMode = !registerMode;
+  $('submitBtn').textContent = registerMode ? 'Daftar' : 'Masuk';
+  $('registerLink').textContent = registerMode ? 'Masuk' : 'Daftar';
+  $('loginPass').autocomplete = registerMode ? 'new-password' : 'current-password';
+  $('loginErr').textContent = '';
+};
+
+// login Google
+if ($('googleLoginBtn')) {
+  const returnTo = (location.origin + location.pathname).replace(/\/$/, '/');
+  $('googleLoginBtn').href = API_BASE + '/api/auth/google?returnTo=' + encodeURIComponent(returnTo);
+}
 
 // sudah punya token valid -> tidak perlu halaman login
 (async () => {
@@ -60,7 +104,7 @@ $('loginForm').onsubmit = async (e) => {
   $('loginErr').textContent = '';
   $('submitBtn').disabled = true;
   try {
-    const r = await fetch(API_BASE + '/api/auth/login', {
+    const r = await fetch(API_BASE + (registerMode ? '/api/auth/register' : '/api/auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value })

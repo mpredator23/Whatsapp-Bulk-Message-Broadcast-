@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Whatsapp Bulk Messages System</title>
+<style>
+  :root {
+    --green: #25D366;
+    --dark: #075E54;
+    --light: #DCF8C6;
+    --bg: #f0f2f5;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html { width:100%; }
+  body { margin:0; width:100%; min-width:0; font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); -webkit-text-size-adjust:100%; }
+  img { max-width:100%; height:auto; }
+  header { background: linear-gradient(135deg, var(--dark), var(--green)); color:#fff; padding: 20px 24px; box-shadow: 0 2px 8px rgba(0,0,0,.15); width:100%; }
+  header h1 { margin:0; font-size: 22px; }
+  header p { margin:4px 0 0; opacity:.9; font-size:13px; }
+  .header-inner { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; width:100%; }
+  .readme-btn { background:#fff; color: var(--dark); border:1px solid rgba(255,255,255,.6); border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; white-space:nowrap; align-self:flex-start; }
+  .readme-btn:hover { background: var(--light); }
+  .header-actions { display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  .theme-btn { background:#fff; color: var(--dark); border:1px solid rgba(255,255,255,.6); border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; white-space:nowrap; align-self:flex-start; display:inline-flex; align-items:center; gap:6px; }
+  .theme-btn:hover { background: var(--light); }
+  .theme-icon { line-height:1; }
+  /* Konten penuh mengikuti lebar layar perangkat */
+  .container { width:100%; max-width:100%; margin: 20px auto; padding: 0 16px; display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width: 900px){ .container { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border-radius: 12px; padding: 18px; box-shadow: 0 1px 4px rgba(0,0,0,.08); width:100%; min-width:0; }
+  .card h2 { margin:0 0 12px; font-size:16px; color: var(--dark); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  label { display:block; font-size:13px; font-weight:600; margin: 8px 0 4px; color: var(--muted); }
+  input, textarea, select { width:100%; max-width:100%; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; font-size:14px; font-family:inherit; }
+  textarea { min-height: 120px; resize:vertical; }
+  button { padding:10px 16px; border:none; border-radius:8px; font-weight:600; cursor:pointer; font-size:14px; transition:.15s; max-width:100%; }
+  button.primary { background: var(--green); color:#fff; }
+  button.primary:hover { background: #1ebe57; }
+  button.secondary { background:#e5e7eb; color:#111; }
+  button.danger { background: var(--danger); color:#fff; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .status-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#e5e7eb; }
+  .status-pill.ready { background:#dcfce7; color:#166534; }
+  .status-pill.authenticated { background:#dbeafe; color:#1e40af; }
+  .status-pill.qr { background:#fef9c3; color:#854d0e; }
+  .status-pill.disconnected { background:#fee2e2; color:#991b1b; }
+  .qr-box { text-align:center; padding:12px; }
+  .qr-box img { max-width:320px; width:100%; height:auto; border:1px solid #e5e7eb; border-radius:8px; }
+  /* Koneksi WhatsApp: QR/profil kiri + tombol kanan vertikal */
+  #waConnectCard { position:relative; }
+  .wa-copyright { position:absolute; right:14px; bottom:12px; text-align:right; font-size:10px; line-height:1.25; color: var(--muted); opacity:.85; user-select:none; }
+  .wa-connect-layout { display:grid; grid-template-columns: 1fr minmax(180px, 240px); gap:16px; align-items:start; }
+  .wa-qr-or-profile { display:flex; align-items:center; justify-content:center; min-height:160px; }
+  .wa-controls { display:flex; flex-direction:column; gap:10px; align-items:stretch; }
+  .wa-buttons-vertical { display:flex; flex-direction:column; gap:8px; }
+  .wa-buttons-vertical button { width:100%; }
+  .wa-controls .status-pill { align-self:flex-end; }
+  /* profil akun terhubung */
+  .profile-box { text-align:center; padding:12px; }
+  .profile-name { font-weight:700; color: var(--text); margin-bottom:4px; overflow-wrap:anywhere; }
+  .profile-label { font-size:12px; color: var(--muted); margin-bottom:8px; }
+  .profile-img { width:220px; height:220px; max-width:100%; border-radius:50%; border:3px solid var(--green); object-fit:cover; background:#f3f4f6; }
+  @media (max-width: 600px) { .wa-connect-layout { grid-template-columns: 1fr; } .wa-controls { align-items:stretch; } .wa-controls .status-pill { align-self:flex-start; } }
+  .muted { color: var(--muted); font-size:13px; }
+  .list { max-height: 320px; width:100%; overflow:auto; border:1px solid #e5e7eb; border-radius:8px; -webkit-overflow-scrolling:touch; }
+  /* Daftar Penerima: tampilan dibatasi 10 baris; jika lebih, scroll khusus di dalam container (tidak menggeser tampilan utama). */
+  .recipients-list { max-height: calc(34px + 10 * 33px); overflow-y:auto; overflow-x:auto; }
+  .recipients-list table { width:100%; }
+  .recipients-list th { position:sticky; top:0; z-index:1; }
+  table { width:100%; max-width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:8px 10px; border-bottom:1px solid #f3f4f6; text-align:left; word-break:break-word; overflow-wrap:anywhere; }
+  th { background:#f9fafb; position:sticky; top:0; }
+  .progress { height:10px; background:#e5e7eb; border-radius:999px; overflow:hidden; margin:8px 0; }
+  .progress > div { height:100%; background: var(--green); width:0%; transition:width .3s; }
+  /* Log: 1 baris saja, bergantian (proses saat ini) */
+  .log { max-height: 40px; height: 40px; overflow:hidden; font-family:monospace; font-size:12px; background:#111827; color:#d1d5db; padding:10px; border-radius:8px; white-space:nowrap; }
+  .log .log-line { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; width:100%; }
+  .log .ok { color:#86efac; }   /* keberhasilan hijau */
+  .log .fail { color:#fca5a5; } /* kegagalan merah */
+  .log .log-line.ok { color:#86efac !important; }
+  .log .log-line.fail { color:#fca5a5 !important; }
+  .badge { background: var(--light); color:#166534; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+  .full { grid-column: 1 / -1; }
+  .stats { display:flex; gap:16px; margin:8px 0; }
+  .stat { flex:1; background:#f9fafb; padding:10px; border-radius:8px; text-align:center; }
+  .stat .num { font-size:20px; font-weight:700; color: var(--dark); }
+  .stat .lbl { font-size:11px; color: var(--muted); }
+  .image-preview { display:none; margin-top:10px; gap:12px; align-items:flex-start; padding:10px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; width:100%; flex-wrap:wrap; }
+  .image-preview img { max-width:160px; max-height:120px; border-radius:6px; border:1px solid #d1d5db; object-fit:contain; background:#fff; }
+  .image-preview .muted { word-break:break-all; margin-bottom:8px; }
+  .status-badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+  .status-badge.sent { background:#dcfce7; color:#166534; }
+  .status-badge.failed { background:#fee2e2; color:#991b1b; }
+  tr.report-failed td { background:#fff5f5; }
+  .report-actions { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .hidden { display:none !important; }
+
+  /* source tabs + popup + manual table */
+  .source-tabs { display:flex; gap:4px; flex-wrap:wrap; margin:0; width:100%; padding:12px 12px 0; background:#e5e7eb; border-bottom:1px solid #d1d5db; }
+  /* tombol menyatu dengan kontainer -> terlihat seperti tab kontainer */
+  /* Kunci ukuran kontainer sumber data agar tidak menyusut/melebar; match max Input Manual (5 baris). */
+  :root { --source-data-height: 430px; }
+  #sourceDataCard.tabbed-card { padding:0; height: var(--source-data-height); min-height: var(--source-data-height); max-height: var(--source-data-height); overflow:hidden; box-sizing:border-box; }
+  #sourceDataCard .source-panel { padding:18px; height: calc(var(--source-data-height) - 46px); min-height:0; max-height: calc(var(--source-data-height) - 46px); overflow-y:auto; overflow-x:hidden; box-sizing:border-box; }
+  .tab-btn { background:#d1d5db; color:#111; border:1px solid #d1d5db; border-bottom:none; border-radius:8px 8px 0 0; padding:9px 14px; font-weight:700; cursor:pointer; }
+  .tab-btn.active { background: var(--card); color: var(--dark); border-color:#d1d5db; border-bottom:1px solid var(--card); margin-bottom:-1px; }
+  .tab-btn:not(.active):hover { background:#e5e7eb; }
+  .source-panel { width:100%; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; }
+  .modal-content { background: var(--card); color: var(--text); border-radius:12px; padding:18px; max-width:860px; width:100%; max-height:80vh; overflow:auto; box-shadow:0 8px 30px rgba(0,0,0,.3); }
+  /* Popup kolom: tidak menyusut kalau kolom sedikit; kalau kolom banyak scroll, tidak melebar. */
+  #columnPickerModal .modal-content { width: min(860px, 92vw); min-width: min(860px, 92vw); max-width: 92vw; box-sizing: border-box; }
+  #columnPickerModal .column-checks { height: min(50vh, 420px); min-height: min(50vh, 420px); max-height: min(50vh, 420px); overflow-y:auto; overflow-x:hidden; width:100%; box-sizing:border-box; }
+  /* kontainer di dalam popup: kolom <10 tidak mengecil; kolom >10 scroll, tidak membesar. */
+  #columnPickerModal .column-checks.few-columns { height: min(50vh, 420px); min-height: min(50vh, 420px); max-height: min(50vh, 420px); overflow-y:hidden; }
+  #columnPickerModal .column-checks.many-columns { height: min(50vh, 420px); min-height: min(50vh, 420px); max-height: min(50vh, 420px); overflow-y:scroll; }
+  #columnPickerModal .col-check { max-width:100%; overflow-wrap:anywhere; word-break:break-word; }
+  #columnPickerModal .col-title { overflow-wrap:anywhere; word-break:break-word; }
+  #columnPickerModal .sheet-tabs { overflow-x:auto; max-width:100%; }
+  .modal-content h3 { margin:0 0 8px; color: var(--dark); }
+  .column-checks { display:flex; flex-direction:column; gap:8px; max-height:50vh; overflow:auto; border:1px solid #e5e7eb; border-radius:8px; padding:10px; }
+  .sheet-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; padding-bottom:8px; border-bottom:1px solid #e5e7eb; }
+  .sheet-tab { background:#e5e7eb; color:#111; border:1px solid #d1d5db; border-radius:999px; padding:6px 12px; font-weight:600; cursor:pointer; }
+  .sheet-tab.active { background: var(--green); color:#fff; border-color: var(--green); }
+  .col-check { display:flex; align-items:center; gap:8px; font-weight:500; margin:0; }
+  .col-check input { width:auto; }
+  .col-title { font-weight:600; }
+  .col-empty { color: var(--muted); font-size:11px; }
+  .col-tag { font-size:11px; padding:2px 8px; border-radius:999px; background:#dcfce7; color:#166534; }
+  .col-tag.tmp { background:#fef9c3; color:#854d0e; }
+  .manual-tools { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  /* Input Manual maksimal 5 baris tabel; scroll di dalam, kontainer outer tetap kunci. */
+  .manual-table-list { height: 229px; min-height:229px; max-height:229px; overflow:auto; }
+  .manual-table { min-width:100%; width:max-content; }
+  .manual-table input { min-width:140px; }
+  .manual-table .row-no { width:36px; text-align:center; background:#f9fafb; }
+  .manual-cell, .manual-head { width:100%; min-width:140px; }
+
+  .range-penerima-title { display:block; font-size:13px; font-weight:600; color: var(--muted); margin:12px 0 4px; }
+  .recipient-tools { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin:8px 0 10px; padding:10px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:8px; }
+  .recipient-actions { display:flex; gap:6px; flex-wrap:nowrap; }
+  .recipient-actions button { padding:5px 9px; font-size:12px; }
+
+  /* scroll horizontal bila kolom banyak (poin 6) */
+  .recipients-list { overflow-x:auto; }
+  #recTable { min-width:100%; width:max-content; }
+
+  /* ===== Responsive: semua konten mengikuti lebar layar, termasuk smartphone ===== */
+  @media (max-width: 600px) {
+    header { padding: 14px 14px; }
+    header h1 { font-size: 18px; }
+    header p { font-size: 12px; }
+    .header-inner { flex-direction: column; align-items: stretch; gap: 10px; }
+    .readme-btn { align-self: flex-end; }
+    .header-actions { width:100%; justify-content: flex-end; }
+    .theme-btn { align-self: flex-end; }
+    .container { margin: 12px auto; padding: 0 10px; gap: 12px; }
+    .card { padding: 12px; border-radius: 10px; }
+    .card h2 { font-size: 15px; }
+    input, textarea, select, button { font-size: 14px; }
+    .row { gap: 8px; }
+    .row > div { flex: 1 1 100%; }
+    .row > div[style*="flex:1"] { flex: 1 1 calc(50% - 8px); min-width: 0; }
+    .stats { flex-wrap: wrap; gap: 8px; }
+    .stat { flex: 1 1 calc(50% - 8px); min-width: 0; padding: 8px; }
+    .stat .num { font-size: 18px; }
+    .image-preview { flex-direction: column; align-items: stretch; }
+    .image-preview img { max-width: 100%; }
+    .report-actions { gap: 8px; }
+    table { font-size: 12px; }
+    th, td { padding: 6px 8px; }
+    .log { max-height: 160px; font-size: 11px; }
+    .list { max-height: 260px; }
+    .qr-box img { max-width: 100%; }
+  }
+  @media (max-width: 400px) {
+    .container { padding: 0 8px; }
+    .card { padding: 10px; }
+    .stat { flex: 1 1 100%; }
+    .report-actions > * { flex: 1 1 100%; }
+  }
+
+  /* ===== Tema Gelap (Dark) — warna menyesuaikan tema terang agar nyaman dilihat ===== */
+  [data-theme="dark"] {
+    --green: #34D399;       /* hijau WhatsApp dipicu lembut untuk mata */
+    --dark: #0f766e;        /* header/tombol dark lebih terang dari hitam */
+    --light: #134e4a;       /* badge/hover */
+    --bg: #0f172a;          /* latar belakang bukan hitam pekat */
+    --card: #1e293b;        /* kartu lebih terang dari latar */
+    --text: #f1f5f9;        /* teks kontras tinggi */
+    --muted: #94a3b8;       /* teks sekunder tetap terbaca */
+    --danger: #f87171;
+  }
+  [data-theme="dark"] body { background: var(--bg); color: var(--text); }
+  [data-theme="dark"] header { background: linear-gradient(135deg, #0f3d3a, #0f766e); }
+  [data-theme="dark"] header h1, [data-theme="dark"] header p { color:#fff; }
+  /* inputs & selects */
+  [data-theme="dark"] input, [data-theme="dark"] textarea, [data-theme="dark"] select {
+    background: #0b1220; color: var(--text); border-color: #475569;
+  }
+  [data-theme="dark"] input::placeholder, [data-theme="dark"] textarea::placeholder { color: #64748b; }
+  [data-theme="dark"] select option { background: var(--card); color: var(--text); }
+  [data-theme="dark"] input:focus, [data-theme="dark"] textarea:focus, [data-theme="dark"] select:focus { outline:2px solid var(--green); border-color: var(--green); }
+  /* buttons */
+  [data-theme="dark"] button.secondary { background:#334155; color:#f1f5f9; }
+  [data-theme="dark"] button.secondary:hover { background:#475569; }
+  [data-theme="dark"] button.primary { background: var(--green); color:#06281c; }
+  [data-theme="dark"] button.primary:hover { background:#5eead4; }
+  [data-theme="dark"] button.danger { background:#dc2626; color:#fff; }
+  [data-theme="dark"] .readme-btn, [data-theme="dark"] .theme-btn { background: var(--card); color: var(--text); border-color:#475569; }
+  [data-theme="dark"] .readme-btn:hover, [data-theme="dark"] .theme-btn:hover { background:#334155; }
+  /* tables */
+  [data-theme="dark"] table { color: var(--text); }
+  [data-theme="dark"] th { background:#0b1220; color: var(--text); }
+  [data-theme="dark"] th, [data-theme="dark"] td { border-bottom-color:#334155; }
+  [data-theme="dark"] .list { border-color:#334155; }
+  [data-theme="dark"] tr.report-failed td { background:#3a1d1d; }
+  /* pills / badges */
+  [data-theme="dark"] .status-pill { background:#334155; color:#e2e8f0; }
+  [data-theme="dark"] .status-pill.ready { background:#064e3b; color:#a7f3d0; }
+  [data-theme="dark"] .status-pill.authenticated { background:#1e3a8a; color:#bfdbfe; }
+  [data-theme="dark"] .status-pill.qr { background:#4a3f00; color:#fde68a; }
+  [data-theme="dark"] .status-pill.disconnected { background:#450a0a; color:#fecaca; }
+  [data-theme="dark"] .badge { background: var(--light); color:#a7f3d0; }
+  [data-theme="dark"] .status-badge.sent { background:#064e3b; color:#a7f3d0; }
+  [data-theme="dark"] .status-badge.failed { background:#450a0a; color:#fecaca; }
+  /* progress / stats / log / misc */
+  [data-theme="dark"] .progress { background:#334155; }
+  [data-theme="dark"] .stat { background:#0b1220; }
+  [data-theme="dark"] .image-preview { background:#0b1220; border-color:#334155; }
+  [data-theme="dark"] .image-preview img { border-color:#475569; background:#1e293b; }
+  [data-theme="dark"] .log { background:#020617; color:#cbd5e1; border:1px solid #334155; }
+  [data-theme="dark"] .qr-box img { background:#fff; border-color:#475569; }
+  [data-theme="dark"] .card { border:1px solid #334155; }
+  [data-theme="dark"] .muted { color: var(--muted); }
+  [data-theme="dark"] .recipient-tools { background:#0b1220; border-color:#334155; }
+  [data-theme="dark"] .source-tabs { background:#0b1220; border-bottom-color:#334155; }
+  [data-theme="dark"] .tab-btn { background:#334155; color:#f1f5f9; border-color:#475569; }
+  [data-theme="dark"] .tab-btn.active { background: var(--card); color:#f1f5f9; border-color:#334155; border-bottom-color: var(--card); }
+  [data-theme="dark"] .tab-btn:not(.active):hover { background:#475569; }
+  [data-theme="dark"] .modal-content { background: var(--card); color: var(--text); }
+  [data-theme="dark"] .column-checks { border-color:#334155; }
+  [data-theme="dark"] .sheet-tabs { border-bottom-color:#334155; }
+  [data-theme="dark"] .sheet-tab { background:#334155; color:#f1f5f9; border-color:#475569; }
+  [data-theme="dark"] .sheet-tab.active { background: var(--green); color:#06281c; border-color: var(--green); }
+  [data-theme="dark"] .col-tag { background:#064e3b; color:#a7f3d0; }
+  [data-theme="dark"] .col-tag.tmp { background:#4a3f00; color:#fde68a; }
+  [data-theme="dark"] .manual-table .row-no { background:#0b1220; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>Whatsapp Bulk Messages System</h1>
+      <p>Kirim pesan WhatsApp secara massal (broadcast) satu klik</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="btnTheme" class="theme-btn" title="Tema tampilan (Gelap/Terang)"><span class="theme-icon">☀️</span> <span class="theme-label">Terang</span></button>
+      <button type="button" id="btnReadMe" class="readme-btn" title="Read Me">📖 Read Me</button>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Connection card -->
+  <div class="card" id="waConnectCard">
+    <h2>Koneksi WhatsApp</h2>
+    <div class="wa-copyright" aria-label="copyright">@2026<br>M-PreDator23</div>
+    <div class="wa-connect-layout">
+      <!-- kiri: QR / profil -->
+      <div class="wa-qr-or-profile" id="waQrOrProfile">
+        <!-- QR belum terhubung -->
+        <div class="qr-box" id="qrBox" style="display:none;">
+          <p class="muted">Scan QR code ini dengan WhatsApp di ponsel Anda</p>
+          <img id="qrImg" alt="QR Code" />
+        </div>
+        <!-- sudah terhubung: foto profil + nama + Terhubung sebagai -->
+        <div class="profile-box hidden" id="profileBox">
+          <div class="profile-label">Terhubung sebagai:</div>
+          <div class="profile-name" id="profileName"></div>
+          <img class="profile-img" id="profileImg" alt="Foto profil" />
+        </div>
+      </div>
+      <!-- kanan: status + tombol fungsi vertikal -->
+      <div class="wa-controls">
+        <span class="status-pill" id="statusPill">disconnected</span>
+        <div class="wa-buttons-vertical">
+          <button class="primary" id="btnConnect">Hubungkan</button>
+          <button class="secondary" id="btnDisconnect">Putuskan</button>
+          <button class="danger" id="btnLogout">Logout (reset sesi)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sumber Data card (tabs disatukan dengan kontainer sumber data -> terlihat seperti tab kontainer) -->
+  <div class="card tabbed-card" id="sourceDataCard">
+    <div class="source-tabs" id="sourceTabs">
+      <button type="button" class="tab-btn active" data-tab="google-sheet">Google Sheet</button>
+      <button type="button" class="tab-btn" data-tab="import-file">Import File</button>
+      <button type="button" class="tab-btn" data-tab="input-manual">Input Manual</button>
+    </div>
+    <!-- Google Sheet -->
+    <div class="source-panel" id="panelGoogleSheet" data-panel="google-sheet">
+      <h2>Sumber Data (Google Sheet)</h2>
+      <label>Link / ID Google Sheet</label>
+      <input id="sheetId" placeholder="https://docs.google.com/spreadsheets/d/... atau ID sheet" />
+      <label>API Key Google (opsional, untuk sheet privat)</label>
+      <input id="apiKey" placeholder="Kosongkan jika sheet publik" type="password" />
+      <div class="row" style="margin-top:10px;">
+        <button class="primary" id="btnFetch">Ambil Data</button>
+      </div>
+      <div id="fetchInfo" class="muted" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- Import File -->
+    <div class="source-panel hidden" id="panelImportFile" data-panel="import-file">
+      <h2>Sumber Data (Import File)</h2>
+      <label>File (.csv, .tsv, .txt, .xlsx, .xls)</label>
+      <input id="importFile" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" />
+      <div class="row" style="margin-top:10px;">
+        <button class="primary" id="btnImportFile">Ambil Data</button>
+      </div>
+      <div id="importInfo" class="muted" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- Input Manual -->
+    <div class="source-panel hidden" id="panelInputManual" data-panel="input-manual">
+      <h2>Sumber Data (Input Manual)</h2>
+      <div class="manual-tools" id="manualTools">
+        <button type="button" class="secondary" id="btnAddRow">+ Baris</button>
+        <button type="button" class="secondary" id="btnAddColumn">+ Kolom</button>
+        <button type="button" class="secondary" id="btnRemoveColumn">− Kolom</button>
+        <button type="button" class="secondary" id="btnRemoveRow">− Baris</button>
+        <button type="button" class="primary" id="btnManualApply">Tampilkan ke Penerima</button>
+      </div>
+      <div class="list manual-table-list">
+        <table id="manualTable" class="manual-table">
+          <thead><tr></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="manualInfo" class="muted" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- Recipients card -->
+  <div class="card full">
+    <h2>Daftar Penerima <span class="badge" id="countBadge">0 nomor</span></h2>
+    <!-- tools edit / hapus / reset; muncul otomatis kalau ada isi -->
+    <div class="recipient-tools hidden" id="recipientTools">
+      <span class="muted" id="recipientSourceInfo"></span>
+      <button type="button" class="danger" id="btnResetRecipients" title="Hapus semua isi Daftar Penerima">Reset Tabel</button>
+    </div>
+    <div class="list recipients-list">
+      <table id="recTable">
+        <thead><tr><th>#</th><th>Nama</th><th>Nomor Telpon</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Message card -->
+  <div class="card">
+    <h2>Pesan</h2>
+    <label>Header pesan broadcast (opsional)</label>
+    <input id="messageHeader" placeholder="Judul pesan..." />
+    <label>Isi pesan</label>
+    <textarea id="message" placeholder="Halo {Nama}, ini pesan broadcast..."></textarea>
+
+    <label>Lampiran gambar (opsional, maks. 8 MB)</label>
+    <input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+    <label>Link (panggil dengan {link} pada isi pesan)</label>
+    <input id="messageLink" placeholder="https://..." type="text" />
+    <div id="imagePreviewWrap" class="image-preview">
+      <img id="imagePreview" alt="Preview lampiran" />
+      <div>
+        <div id="imageFileName" class="muted"></div>
+        <button class="secondary" id="btnRemoveImage" type="button">Hapus gambar</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div style="flex:1">
+        <label>Delay min (detik)</label>
+        <input id="delayMin" type="number" value="5" min="0" />
+      </div>
+      <div style="flex:1">
+        <label>Delay max (detik)</label>
+        <input id="delayMax" type="number" value="15" min="0" />
+      </div>
+    </div>
+
+    <!-- Range penerima: Dari / Sampai (ID di Daftar Penerima), default 1..200 -->
+    <div class="range-penerima-title" style="margin-top:12px;">Range penerima:</div>
+    <div class="row range-row" style="margin-top:4px;">
+      <div style="flex:1">
+        <label>Dari</label>
+        <input id="rangeFrom" type="number" value="1" min="1" />
+      </div>
+      <div style="flex:1">
+        <label>Sampai</label>
+        <input id="rangeTo" type="number" value="200" min="1" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px;">
+      <button class="primary" id="btnSend" style="flex:1;">🚀 Kirim ke Semua (1 Klik)</button>
+      <button class="danger" id="btnStop" disabled>Berhenti</button>
+    </div>
+  </div>
+
+  <!-- Progress card -->
+  <div class="card">
+    <h2>Progress & Log</h2>
+    <div class="stats">
+      <div class="stat"><div class="num" id="statTotal">0</div><div class="lbl">Total</div></div>
+      <div class="stat"><div class="num" id="statSent">0</div><div class="lbl">Terkirim</div></div>
+      <div class="stat"><div class="num" id="statFailed">0</div><div class="lbl">Gagal</div></div>
+      <div class="stat"><div class="num" id="statNotRegistered">0</div><div class="lbl">Tidak Terdaftar</div></div>
+      <div class="stat"><div class="num" id="statOtherFailed">0</div><div class="lbl">Gagal Lain</div></div>
+    </div>
+    <div class="progress"><div id="progressBar"></div></div>
+    <div id="progressText" class="muted">Belum ada pengiriman.</div>
+    <div class="log" id="logBox"></div>
+  </div>
+
+  <!-- Report card -->
+  <div class="card full hidden" id="reportCard">
+    <h2>Laporan Pengiriman</h2>
+    <div class="report-actions">
+      <button class="primary" id="btnDownloadPdf">⬇️ Download Laporan PDF</button>
+      <span id="reportSummary" class="muted"></span>
+    </div>
+    <div class="list" style="max-height:420px; margin-top:12px;">
+      <table id="reportTable">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nama</th>
+            <th>Nomor Telpon</th>
+            <th>Status Pengiriman</th>
+            <th>Keterangan</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Popup pilih kolom -->
+<div class="modal hidden" id="columnPickerModal">
+  <div class="modal-content" role="dialog" aria-modal="true">
+    <h3 id="columnPickerTitle">Pilih kolom</h3>
+    <p class="muted">Judul kolom yang terbaca. Centang kolom untuk ditampilkan di Daftar Penerima. Kolom kosong diabaikan. Nomor & Nama otomatis ke kolom sistem bila maksudnya sama; kolom lain jadi kolom temporary. Jika sumber punya multiple sheet, pilih sheet di tab atas — kolom menyesuaikan sheet terpilih.</p>
+    <div class="sheet-tabs hidden" id="sheetTabsInModal"></div>
+    <div class="column-checks" id="columnChecks"></div>
+    <div class="row" style="margin-top:12px; justify-content:flex-end;">
+      <button type="button" class="secondary" id="btnColumnCancel">Batal</button>
+      <button type="button" class="primary" id="btnColumnApply">Terapkan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let sheetRecipients = [];   // hasil terbaru dari Google Sheet
+let manualRecipients = [];  // nomor yang ditambahkan manual
+let recipients = [];        // gabungan sheet + manual
+let nameColumn = null;      // judul kolom nama pada tabel -> kode {JudulKolom}
+let numberColumn = null;    // judul kolom nomor pada tabel
+let currentJobId = null;
+let pollTimer = null;
+let selectedImage = null;   // data URL gambar
+let selectedImageName = '';
+
+function escapeHtml(value) {
+  return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function syncRecipients() {
+  recipients = [...sheetRecipients, ...manualRecipients];
+  renderRecipients();
+}
+
+function setStatus(status) {
+  const pill = $('statusPill');
+  pill.textContent = status;
+  pill.className = 'status-pill ' + status;
+  const connected = (status === 'ready' || status === 'authenticated');
+  // kiri: QR hanya saat qr & belum terhubung; sudah terhubung -> foto profil
+  if (status === 'qr' && !connected) {
+    if ($('qrBox')) $('qrBox').style.display = 'block';
+    if ($('profileBox')) $('profileBox').classList.add('hidden');
+  } else {
+    if ($('qrBox')) $('qrBox').style.display = 'none';
+    if ($('profileBox')) $('profileBox').classList.toggle('hidden', !connected);
+  }
+}
+
+async function api(path, opts) {
+  const res = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts));
+  return res.json();
+}
+
+// poll status
+async function pollStatus() {
+  try {
+    const d = await api('/api/status');
+    setStatus(d.status);
+    if (d.qr) { $('qrImg').src = d.qr; }
+    else { $('qrImg').src = ''; }   // QR baru akan muncul otomatis saat proses scan QR diulang
+    updateProfile(d);
+  } catch (e) {}
+}
+// foto profil akun terhubung (GET_fotoprofil) + nama di atas "Terhubung sebagai:"
+function updateProfile(d) {
+  const nameEl = $('profileName');
+  const imgEl = $('profileImg');
+  if (!nameEl || !imgEl) return;
+  if (d.info) {
+    nameEl.textContent = d.info.name || d.info.user || '';
+    let photo = d.photo || d.profilePhoto || (d.info && (d.info.photo || d.info.profilePhoto || d.info.profilePicUrl)) || '';
+    if (photo) { imgEl.src = photo; }
+    else {
+      // GET_fotoprofil
+      api('/api/fotoprofil').then(r => { const u = r && (r.url || r.photo || r.profilePhoto); if (u) imgEl.src = u; }).catch(() => {});
+    }
+  } else { nameEl.textContent = ''; imgEl.src = ''; }
+}
+
+setInterval(pollStatus, 2000);
+pollStatus();
+
+// ---------- Tema tampilan (Gelap/Terang) ----------
+const THEME_STORAGE_KEY = 'wa_bulk_theme';
+function applyTheme(theme) {
+  const t = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+  const btn = $('btnTheme');
+  if (btn) {
+    const icon = btn.querySelector('.theme-icon');
+    const label = btn.querySelector('.theme-label');
+    if (icon) icon.textContent = t === 'dark' ? '🌙' : '☀️';   // ikon sebelum tulisan
+    if (label) label.textContent = t === 'dark' ? 'Gelap' : 'Terang';  // (Gelap/Terang)
+  }
+  return t;
+}
+function currentTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+}
+$('btnTheme').onclick = () => {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (e) {}
+};
+// inisialisasi dari preferensi tersimpan (default Terang)
+try { applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'light'); } catch (e) { applyTheme('light'); }
+
+$('btnReadMe').onclick = () => { window.open('/api/readme.pdf', '_blank'); };  // Read Me -> otomatis PDF
+
+// ---------- Input Manual: tabel + tools sederhana (Excel-like) ----------
+let manualTableData = { columns: ['Nomor Telpon', 'Nama'], rows: [['', ''], ['', ''], ['', ''], ['', ''], ['', '']] };  // maksimal tampilan 5 baris (scroll kalau >5)
+
+function renderManualTable() {
+  const table = $('manualTable'); if (!table) return;
+  const thead = table.querySelector('thead');
+  const tbody = table.querySelector('tbody');
+  const cols = manualTableData.columns;
+  // header: judul kolom bisa diedit + kolom aksi
+  thead.innerHTML = '<tr><th class="row-no">#</th>' + cols.map((c, i) =>
+    `<th><input class="manual-head" data-c="${i}" value="${escapeHtml(c)}" /></th>`).join('') + '<th class="row-no">#</th></tr>';
+  tbody.innerHTML = manualTableData.rows.map((r, ri) =>
+    `<tr><td class="row-no">${ri + 1}</td>` + cols.map((_, ci) =>
+      `<td><input class="manual-cell" data-r="${ri}" data-c="${ci}" value="${escapeHtml(r[ci] != null ? r[ci] : '')}" /></td>`).join('') + `<td class="row-no">${ri + 1}</td></tr>`).join('');
+  // bind edit
+  table.querySelectorAll('input.manual-head').forEach(inp => { inp.oninput = () => { manualTableData.columns[parseInt(inp.getAttribute('data-c'), 10)] = inp.value; }; });
+  table.querySelectorAll('input.manual-cell').forEach(inp => { inp.oninput = () => { const r = parseInt(inp.getAttribute('data-r'), 10); const c = parseInt(inp.getAttribute('data-c'), 10); manualTableData.rows[r][c] = inp.value; }; });
+}
+
+function manualToSource() {
+  // sinkronkan dari input terkini
+  document.querySelectorAll('#manualTable input.manual-head').forEach(inp => { manualTableData.columns[parseInt(inp.getAttribute('data-c'), 10)] = inp.value; });
+  document.querySelectorAll('#manualTable input.manual-cell').forEach(inp => { const r = parseInt(inp.getAttribute('data-r'), 10); const c = parseInt(inp.getAttribute('data-c'), 10); manualTableData.rows[r][c] = inp.value; });
+  return { columns: manualTableData.columns.slice(), rows: manualTableData.rows.map(r => r.slice()), hasHeader: true };
+}
+
+if ($('btnAddColumn')) $('btnAddColumn').onclick = () => { manualToSource(); manualTableData.columns.push('Kolom ' + (manualTableData.columns.length + 1)); manualTableData.rows.forEach(r => r.push('')); renderManualTable(); };
+if ($('btnRemoveColumn')) $('btnRemoveColumn').onclick = () => { manualToSource(); if (manualTableData.columns.length <= 1) return; manualTableData.columns.pop(); manualTableData.rows.forEach(r => r.pop()); renderManualTable(); };
+if ($('btnAddRow')) $('btnAddRow').onclick = () => { manualToSource(); manualTableData.rows.push(manualTableData.columns.map(() => '')); renderManualTable(); };
+if ($('btnRemoveRow')) $('btnRemoveRow').onclick = () => { manualToSource(); if (manualTableData.rows.length <= 1) return; manualTableData.rows.pop(); renderManualTable(); };
+if ($('btnManualApply')) $('btnManualApply').onclick = () => {
+  const src = manualToSource();
+  // Input Manual MENAMBAHKAN penerima/data, tidak menimpa sumber yang sudah ada.
+  // Tidak perlu popup: semua kolom tabel manual dianggap dipilih.
+  const table = { columns: src.columns, rows: src.rows.filter(r => r.some(c => (c || '').trim() !== '')) };
+  applySourceTable(table, table.columns.map((_, i) => i), { mode: 'append', noPopup: true });
+  $('manualInfo').textContent = `Daftar penerima diperbarui (total ${recipients.length} nomor).`;
+};
+
+// Import File: sistem otomatis sama seperti Google Sheet (popup -> ... -> scroll horizontal)
+async function importFileWithSheet(file, sheetName) {
+  $('importInfo').textContent = 'Mengimpor...';
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('countryCode', '62');
+    if (sheetName) fd.append('sheetName', sheetName);
+    const res = await fetch('/api/import/file', { method: 'POST', body: fd });
+    const d = await res.json();
+    if (!d.ok) throw new Error(d.error);
+    // 1 file beberapa sheet + kolom per sheet dalam SATU popup. Pilih sheet di popup.
+    openColumnPicker(d, 'import-file');
+    $('importInfo').textContent = `Dibaca ${(d.columns || []).length} kolom dari ${d.totalRows} baris`
+      + (d.sheets && d.sheets.length > 1 ? ` (${d.sheets.length} sheet terdeteksi; pilih sheet di popup)` : '')
+      + '. Pilih kolom pada popup.';
+  } catch (e) { $('importInfo').textContent = 'Error: ' + e.message; }
+}
+if ($('btnImportFile')) $('btnImportFile').onclick = async () => {
+  const file = $('importFile') && $('importFile').files && $('importFile').files[0];
+  if (!file) { alert('Pilih file dulu'); return; }
+  importFileWithSheet(file, null);
+};
+
+// tabs sumber data (Google Sheet | Import File | Input Manual)
+document.querySelectorAll('#sourceTabs .tab-btn').forEach(btn => {
+  btn.onclick = () => {
+    const tab = btn.getAttribute('data-tab');
+    document.querySelectorAll('#sourceTabs .tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('#sourceDataCard .source-panel').forEach(p => p.classList.toggle('hidden', p.getAttribute('data-panel') !== tab));
+    if (tab === 'input-manual') renderManualTable();
+  };
+});
+
+// popup pilih kolom
+if ($('btnColumnApply')) $('btnColumnApply').onclick = applyPickedColumns;
+if ($('btnColumnCancel')) $('btnColumnCancel').onclick = closeColumnPicker;
+$('btnConnect').onclick = async () => {
+  await api('/api/connect', { method: 'POST' });
+  pollStatus();
+};
+$('btnDisconnect').onclick = async () => {
+  await api('/api/disconnect', { method: 'POST' });
+  pollStatus();
+};
+$('btnLogout').onclick = async () => {
+  if (!confirm('Logout dan hapus sesi?')) return;
+  await api('/api/logout', { method: 'POST' });
+  pollStatus();
+};
+
+// Label kolom backend.
+const REC_COL_LABELS = {
+  name: 'Nama',
+  number: 'Nomor Telpon',
+  invoice: 'Invoice',
+  tagihan: 'Tagihan',
+  tempoPembayaran: 'Tempo Pembayaran'
+};
+// Kolom opsional bawaan (di luar Nama/Nomor).
+const REC_OPTIONAL_COLS = ['invoice', 'tagihan', 'tempoPembayaran'];
+let recVisibleColumns = ['name', 'number'];   // kolom yang ditampilkan di Daftar Penerima
+let recColumnLabels = { ...REC_COL_LABELS };  // key -> judul kolom tampil (termasuk kolom temporary)
+
+function recCell(r, key) {
+  if (key === 'name') return r.name ? escapeHtml(r.name) : '-';
+  const v = r[key];
+  return (v === null || v === undefined || v === '') ? '' : escapeHtml(v);
+}
+
+function findRecipientSource(current) {
+  let idx = sheetRecipients.findIndex(r => r.number === current.number);
+  if (idx >= 0) return { list: sheetRecipients, idx };
+  idx = manualRecipients.findIndex(r => r.number === current.number);
+  if (idx >= 0) return { list: manualRecipients, idx };
+  // fallback by number+name match
+  idx = sheetRecipients.findIndex(r => r.number === current.number && (r.name||'') === (current.name||''));
+  if (idx >= 0) return { list: sheetRecipients, idx };
+  return null;
+}
+
+function editRecipient(index) {
+  const current = recipients[index]; if (!current) return;
+  const patched = { ...current };
+  const cols = recVisibleColumns;
+  // edit setiap kolom yang tampil (kecuali number ditangani normalize); kosong boleh.
+  for (const k of cols) {
+    const label = recColumnLabels[k] || REC_COL_LABELS[k] || k;
+    const oldVal = current[k] == null ? '' : String(current[k]);
+    const nv = window.prompt(label, oldVal);
+    if (nv === null) return;             // cancel
+    patched[k] = nv.trim();
+  }
+  // nomor wajib valid
+  let num = normalizeNumberClient(patched.number);
+  if (!num) { alert('Nomor Telpon kosong/tidak valid.'); return; }
+  patched.number = num;
+  // cari number lama agar patch benar
+  const source = findRecipientSource(current);
+  // cegah duplikat number
+  const dup = recipients.find((r, i) => i !== index && r.number === patched.number);
+  if (dup) { alert('Nomor sudah ada di daftar penerima.'); return; }
+  if (source) {
+    const updated = { ...source.list[source.idx], ...patched };
+    source.list.splice(source.idx, 1, updated);
+    // hapus key internal
+    delete updated._columns;
+  }
+  syncRecipients();
+}
+
+function deleteRecipient(index) {
+  const current = recipients[index]; if (!current) return;
+  if (!confirm(`Hapus ${current.name || current.number}?`)) return;
+  const source = findRecipientSource(current);
+  if (source) source.list.splice(source.idx, 1);
+  else {
+    sheetRecipients = sheetRecipients.filter(r => r.number !== current.number);
+    manualRecipients = manualRecipients.filter(r => r.number !== current.number);
+  }
+  syncRecipients();
+}
+
+function resetRecipients() {
+  if (recipients.length === 0) return;
+  if (!confirm('Hapus semua isi Daftar Penerima? (Reset Tabel)')) return;
+  sheetRecipients = [];
+  manualRecipients = [];
+  recVisibleColumns = ['name', 'number'];
+  recColumnLabels = { ...REC_COL_LABELS };
+  nameColumn = null; numberColumn = null;
+  syncRecipients();
+  updateNameColHint();
+}
+
+function renderRecipients() {
+  const table = $('recTable');
+  const thead = table.querySelector('thead');
+  const tbody = table.querySelector('tbody');
+  const cols = recVisibleColumns;
+  const hasData = recipients.length > 0;
+  // header dinamis: # + kolom aktif + Aksi
+  thead.innerHTML = '<tr><th>#</th>' + cols.map(k => `<th>${escapeHtml(recColumnLabels[k] || REC_COL_LABELS[k] || k)}</th>`).join('') + (hasData ? '<th>Aksi</th>' : '') + '</tr>';
+  tbody.innerHTML = '';
+  recipients.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    const cells = cols.map(k => `<td>${recCell(r, k)}</td>`).join('');
+    const actions = `<td class="recipient-actions">
+      <button type="button" class="secondary recipient-edit" data-i="${i}">Edit</button>
+      <button type="button" class="danger recipient-delete" data-i="${i}">Hapus</button>
+    </td>`;
+    tr.innerHTML = `<td>${i + 1}</td>${cells}${hasData ? actions : ''}`;
+    tbody.appendChild(tr);
+  });
+  // per-row edit/delete
+  tbody.querySelectorAll('.recipient-edit').forEach(btn => { btn.onclick = () => editRecipient(parseInt(btn.getAttribute('data-i'), 10)); });
+  tbody.querySelectorAll('.recipient-delete').forEach(btn => { btn.onclick = () => deleteRecipient(parseInt(btn.getAttribute('data-i'), 10)); });
+  // reset table
+  const tools = $('recipientTools'); if (tools) tools.classList.toggle('hidden', !hasData);
+  const reset = $('btnResetRecipients');
+  if (reset) reset.onclick = resetRecipients;
+  $('countBadge').textContent = recipients.length + ' nomor';
+}
+
+$('btnFetch').onclick = async () => {
+  const sheetId = $('sheetId').value.trim();
+  if (!sheetId) { alert('Masukkan link/ID Google Sheet'); return; }
+  await fetchGoogleSheet(sheetId, null);   // Metode GET + deteksi struktur tabel + sheet
+};
+
+async function fetchGoogleSheet(sheetId, sheetName) {
+  $('fetchInfo').textContent = 'Mengambil data...';
+  try {
+    // Metode GET untuk mengambil data tabel.
+    const qs = new URLSearchParams({ sheetId, apiKey: $('apiKey').value.trim(), countryCode: '62' });
+    if (sheetName) qs.set('sheetName', sheetName);
+    const d = await api('/api/sheet/fetch?' + qs.toString(), { method: 'GET' });
+    if (!d.ok) throw new Error(d.error);
+    // Multiple sheet + kolom per sheet dalam SATU popup. Pilih sheet di popup -> kolom menyesuaikan sheet.
+    openColumnPicker(d, 'google-sheet');
+    $('fetchInfo').textContent = `Ditemukan ${(d.columns || []).length} kolom dari ${d.totalRows} baris`
+      + (d.sheets && d.sheets.length > 1 ? ` (${d.sheets.length} sheet terdeteksi; pilih sheet di popup)` : '')
+      + '. Pilih kolom pada popup.';
+  } catch (e) {
+    $('fetchInfo').textContent = 'Error: ' + e.message;
+  }
+}
+
+// user pilih sheet/tab. callback re-fetch.
+function chooseSheet(sheets, onChoose, titleText) {
+  const names = sheets.map(s => s.title || s.name || String(s)).filter(Boolean);
+  if (!names.length) return;
+  // sheet chooser modal sederhana
+  let modal = document.getElementById('sheetPickerModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'sheetPickerModal'; modal.className = 'modal';
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = `<div class="modal-content"><h3>${escapeHtml(titleText || 'Pilih sheet')}</h3>`
+    + `<div class="column-checks">${names.map(n => `<button type="button" class="secondary sheet-pick" data-name="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`
+    + `<div class="row" style="margin-top:12px; justify-content:flex-end;"><button type="button" class="secondary" id="sheetPickCancel">Batal</button></div></div>`;
+  modal.classList.remove('hidden');
+  modal.querySelectorAll('.sheet-pick').forEach(btn => { btn.onclick = () => { modal.classList.add('hidden'); onChoose(btn.getAttribute('data-name')); }; });
+  const cancel = modal.querySelector('#sheetPickCancel'); if (cancel) cancel.onclick = () => modal.classList.add('hidden');
+}
+
+// ---------- Popup pilih kolom (titik 1-6) ----------
+let pendingSource = null;
+
+function safeColumnKey(label, prefix) {
+  let base = String(label || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  if (!base) base = 'kolom';
+  return (prefix || 'tmp') + '_' + base;
+}
+
+// kolom backend yang memiliki maksud sama (duplikasi server matchBackendField ringkas di frontend untuk hint).
+const BACKEND_KEY_ALIASES = {
+  name: ['nama','name','nama pemilik','nama pemilik nomor','nama kontak','nama pelanggan','pelanggan','nama lengkap','full name','nama customer','customer name','kontak','nama penerima','nama pemilik hp'],
+  number: ['nomor','nomor telpon','nomor telepon','nomor hp','nomor handphone','nomor ponsel','nomor wa','nomor whatsapp','no hp','no telpon','no telepon','no wa','no whatsapp','number','phone','phone number','telpon','telepon','hp','handphone','ponsel','wa','whatsapp','mobile','nomor kontak','nomor pemilik','nomor telp','nomor tlp'],
+  invoice: ['invoice','no invoice','nomor invoice','kode invoice','invoice no','invoice number','no faktur','nomor faktur','kode faktur','faktur','invoice id'],
+  tagihan: ['tagihan','total tagihan','jumlah tagihan','nominal tagihan','billing','amount','nominal','jumlah','total','harga','biaya','bill','tagihan rp','rp','nilai tagihan'],
+  tempoPembayaran: ['tempo pembayaran','tempo','jatuh tempo','tanggal jatuh tempo','tgl jatuh tempo','due date','payment due','payment due date','tenggat','deadline','tanggal tempo','tgl tempo','tanggal pembayaran','tgl pembayaran','jatuh tempo pembayaran']
+};
+const BACKEND_LABELS = { name:'Nama', number:'Nomor Telpon', invoice:'Invoice', tagihan:'Tagihan', tempoPembayaran:'Tempo Pembayaran' };
+function normHeader(s) { return String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[._,\/\\()\-]+/g,' ').replace(/\s+/g,' ').trim(); }
+function matchBackendFieldClient(header) {
+  const n = normHeader(header); if (!n) return null;
+  for (const key of Object.keys(BACKEND_KEY_ALIASES)) { if (BACKEND_KEY_ALIASES[key].includes(n)) return key; }
+  return null;
+}
+
+function sourceRowsToTable(src) {
+  // src: hasHeader, columns, rawRows. Return { columns:[titles], rows:[[...]] }
+  const columns = Array.isArray(src.columns) ? src.columns : [];
+  const rows = Array.isArray(src.rawRows) ? src.rawRows : [];
+  const width = Math.max(columns.length, rows.reduce((m,r)=>Math.max(m,Array.isArray(r)?r.length:0),0));
+  const cols = Array.from({length:width},(_,i)=> (columns[i]!=null && columns[i]!=='' ? columns[i] : `Kolom ${i+1}`));
+  const data = rows.map(r => Array.from({length:width},(_,i)=> (r&&r[i]!=null? String(r[i]):'')));
+  return { columns: cols, rows: data };
+}
+
+function openColumnPicker(src, sourceType) {
+  pendingSource = { ...src, sourceType };
+  // multiple sheet + kolom per sheet dalam satu popup.
+  const sheetsData = Array.isArray(src.sheetsData) ? src.sheetsData
+    : (Array.isArray(src.sheets) && src.sheets.length
+        ? src.sheets.map(s => ({ ...s, title: s.title || s.name, columns: s.columns || [], rawRows: s.rawRows || [], hasHeader: s.hasHeader }))
+        : null);
+  pendingSource.sheetsData = sheetsData;
+  pendingSource.activeSheet = 0;
+  if (sheetsData && sheetsData.length) {
+    // pilih sheet aktif awal
+    const want = src.sheetName || src.selectedSheet;
+    const idx = sheetsData.findIndex(s => (s.title || s.sheetName) === want);
+    pendingSource.activeSheet = idx >= 0 ? idx : 0;
+  }
+  pendingSource.table = sourceRowsToTable(activeSheetSource(pendingSource));
+  renderColumnPicker();
+  $('columnPickerTitle').textContent = sourceType === 'import-file' ? 'Pilih kolom (Import File)' : (sourceType === 'input-manual' ? 'Pilih kolom (Input Manual)' : 'Pilih kolom (Google Sheet)');
+  $('columnPickerModal').classList.remove('hidden');
+}
+
+function activeSheetSource(p) {
+  if (p && p.sheetsData && p.sheetsData.length) return p.sheetsData[p.activeSheet || 0] || p.sheetsData[0];
+  return p;
+}
+
+function renderColumnPicker() {
+  const p = pendingSource; if (!p) return;
+  // sheet tabs di dalam popup (multiple sheet)
+  const sheetTabs = $('sheetTabsInModal');
+  if (sheetTabs) {
+    const sd = p.sheetsData || [];
+    if (sd.length > 1) {
+      sheetTabs.classList.remove('hidden');
+      sheetTabs.innerHTML = sd.map((s, i) => `<button type="button" class="sheet-tab ${i === p.activeSheet ? 'active' : ''}" data-sheet="${i}">${escapeHtml(s.title || s.sheetName || ('Sheet' + (i + 1)))}</button>`).join('');
+      sheetTabs.querySelectorAll('.sheet-tab').forEach(btn => { btn.onclick = () => selectPopupSheet(parseInt(btn.getAttribute('data-sheet'), 10)); });
+    } else { sheetTabs.classList.add('hidden'); sheetTabs.innerHTML = ''; }
+  }
+  const table = p.table || sourceRowsToTable(activeSheetSource(p));
+  const checks = $('columnChecks');
+  if (!checks) return;
+  checks.innerHTML = table.columns.map((c, i) => {
+    const hasData = table.rows.some(r => (r[i]||'').trim() !== '');
+    const match = matchBackendFieldClient(c);
+    const tag = match ? `<span class="col-tag">→ ${escapeHtml(BACKEND_LABELS[match])}</span>` : '<span class="col-tag tmp">→ kolom temporary</span>';
+    return `<label class="col-check"><input type="checkbox" data-idx="${i}" checked ${hasData ? '' : ''}/> <span class="col-title">${escapeHtml(c)}</span> ${hasData ? '' : '<span class="col-empty">(kosong)</span>'} ${tag}</label>`;
+  }).join('');
+  // kolom <10: popup tidak menyusut; kolom >10: scroll vertical, popup tidak melebar.
+  checks.classList.toggle('many-columns', table.columns.length > 10);
+  checks.classList.toggle('few-columns', table.columns.length < 10);
+}
+
+// user memilih sheet di popup -> tampilkan kolom pada sheet terpilih.
+function selectPopupSheet(idx) {
+  if (!pendingSource) return;
+  pendingSource.activeSheet = idx;
+  pendingSource.table = sourceRowsToTable(activeSheetSource(pendingSource));
+  renderColumnPicker();
+}
+
+function closeColumnPicker() { $('columnPickerModal').classList.add('hidden'); pendingSource = null; }
+
+// Terapkan kolom yang dicheck ke Daftar Penerima + sistem deteksi + kolom temporary.
+function applyPickedColumns() {
+  if (!pendingSource) return;
+  // sheet terpilih di popup
+  const active = activeSheetSource(pendingSource);
+  const table = pendingSource.table || sourceRowsToTable(active);
+  const checked = Array.from(document.querySelectorAll('#columnChecks input[type=checkbox]:checked')).map(c => parseInt(c.getAttribute('data-idx'), 10));
+  applySourceTable(table, checked);
+  $('fetchInfo') && ($('fetchInfo').textContent = `Daftar penerima diperbarui (total ${recipients.length} nomor).`);
+  $('importInfo') && ($('importInfo').textContent = `Daftar penerima diperbarui (total ${recipients.length} nomor).`);
+  $('manualInfo') && ($('manualInfo').textContent = `Daftar penerima diperbarui (total ${recipients.length} nomor).`);
+  closeColumnPicker();
+}
+
+function mergeRecipients(existing, incoming) {
+  const map = new Map();
+  for (const r of [...(existing || []), ...(incoming || [])]) {
+    if (!r) continue;
+    const key = r.number || '';
+    if (!key) continue;
+    if (!map.has(key)) { map.set(key, { ...r }); continue; }
+    // sumber berikutnya MENAMBAHKAN data, bukan menimpa; isi kosong dilengkapi, nilai lama tetap.
+    const prev = map.get(key);
+    for (const k of Object.keys(r)) {
+      if (k.startsWith('_')) continue;
+      const v = r[k];
+      const pv = prev[k];
+      if (v !== '' && v != null && (pv === '' || pv == null)) prev[k] = v;
+    }
+  }
+  return Array.from(map.values());
+}
+
+function applySourceTable(table, checkedIndices, options) {
+  const cols = table.columns;
+  const rows = table.rows;
+  const checked = (checkedIndices || cols.map((_, i) => i)).filter(i => i >= 0 && i < cols.length);
+  // deteksi kolom nomor & nama (maksud sama) meskipun judul berbeda
+  const phoneIdx = cols.findIndex(c => matchBackendFieldClient(c) === 'number');
+  const nameIdx = cols.findIndex(c => matchBackendFieldClient(c) === 'name');
+
+  // read phone & name always (untuk pengiriman + kolom sistem)
+  // Jika sheet terpilih TIDAK memiliki kolom No. HP (nomor), sistem tidak membuatkan daftar penerima
+  // walaupun kolom lain terdeteksi. Daftar penerima yang sudah ada TIDAK dihapus.
+  const newSheet = [];
+  if (phoneIdx >= 0) rows.forEach((r) => {
+    const phoneRaw = r[phoneIdx] || '';
+    const num = normalizeNumberClient(phoneRaw);
+    if (!num) return;
+    if (newSheet.find(x => x.number === num)) return;
+    const rec = { number: num, name: nameIdx >= 0 ? (r[nameIdx] || '').trim() : '', invoice: '', tagihan: '', tempoPembayaran: '' };
+    // kolom checked
+    for (const i of checked) {
+      const title = cols[i] || `Kolom ${i+1}`;
+      const val = (r[i] || '').trim();
+      const backend = matchBackendFieldClient(title);
+      if (backend === 'number') { rec.number = normalizeNumberClient(val) || rec.number; continue; }
+      if (backend === 'name') { rec.name = val || rec.name; continue; }
+      if (backend) { rec[backend] = val; continue; }       // invoice/tagihan/tempoPembayaran
+      // kolom checked tanpa kolom sistem -> kolom temporary baru
+      const key = safeColumnKey(title, 'tmp');
+      rec[key] = val;
+    }
+    newSheet.push(rec);
+  });
+
+  // Kolom yang masuk + kolom lama; kosong tidak muncul; sumber berikutnya menambah, bukan reset.
+  const keyLabel = {};
+  const baseCols = ['number'];
+  keyLabel.number = 'Nomor Telpon';
+  // kolom yang sudah tampil tetap tampil
+  for (const k of (recVisibleColumns || [])) if (k !== 'number') baseCols.push(k);
+  const hasName = newSheet.some(r => (r.name || '').trim() !== '') || recipients.some(r => (r.name || '').trim() !== '');
+  if (hasName || checked.some(i => matchBackendFieldClient(cols[i]) === 'name')) { baseCols.push('name'); keyLabel.name = 'Nama'; }
+  for (const k of Object.keys(recColumnLabels || {})) keyLabel[k] = recColumnLabels[k];
+  for (const b of REC_OPTIONAL_COLS) { if (newSheet.some(r => (r[b]||'').trim() !== '') || recipients.some(r => (r[b]||'').trim() !== '')) { baseCols.push(b); keyLabel[b] = BACKEND_LABELS[b]; } }
+  // temporary keys from checked non-backend
+  for (const i of checked) {
+    const title = cols[i] || `Kolom ${i+1}`;
+    if (matchBackendFieldClient(title)) continue;
+    const key = safeColumnKey(title, 'tmp');
+    if (newSheet.some(r => (r[key]||'').trim() !== '')) { baseCols.push(key); keyLabel[key] = title; }  // kosong diabaikan
+  }
+  recVisibleColumns = baseCols.filter((k, idx, a) => a.indexOf(k) === idx);
+  recColumnLabels = { ...REC_COL_LABELS, ...(recColumnLabels || {}), ...keyLabel };
+  // sumber berikutnya MENAMBAHKAN; tidak menimpa recipients yang sudah ada
+  sheetRecipients = mergeRecipients(sheetRecipients, newSheet);   // Google Sheet/Import File/manual ditambahkan
+  nameColumn = nameColumn || (nameIdx >= 0 ? (cols[nameIdx] || 'Nama') : 'Nama');
+  numberColumn = numberColumn || (phoneIdx >= 0 ? (cols[phoneIdx] || 'Nomor Telpon') : 'Nomor Telpon');
+  sheetRecipients.forEach(r => { delete r._columns; });
+  syncRecipients();
+  updateNameColHint();
+}
+
+function normalizeNumberClient(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return null;
+  if (/e/i.test(s) || (s.includes('.') && /^\d+(\.\d+)(e[+-]?\d+)?$/i.test(s))) { const num = Number(s); if (Number.isFinite(num)) s = String(Math.trunc(num)); }
+  let n = s.replace(/[^\d+]/g, '');
+  if (n.startsWith('+')) n = n.slice(1);
+  if (n.startsWith('0')) n = '62' + n.slice(1);
+  if (!n.startsWith('62') && n.length <= 10) n = '62' + n;
+  if (!/^\d{8,15}$/.test(n)) return null;
+  return n;
+}
+
+function updateNameColHint() {
+  const el = $('nameColHint');
+  if (!el) return;
+  // Semua fungsi pemanggilan pada field pengisian pesan menyesuaikan dengan JUDUL KOLOM pada tabel penerima.
+  const cols = (recVisibleColumns && recVisibleColumns.length ? recVisibleColumns : ['name', 'number']);
+  const labels = cols.map(k => recColumnLabels[k] || REC_COL_LABELS[k] || k);
+  const codes = cols.map(k => `{${recColumnLabels[k] || REC_COL_LABELS[k] || k}}`);
+  const labelStr = labels.map(l => `<strong>${escapeHtml(l)}</strong>`).join(', ');
+  const codeStr = codes.map(c => `<strong>${escapeHtml(c)}</strong>`).join(', ');
+  el.innerHTML = `Pemanggilan menyesuaikan <em>judul kolom pada tabel penerima</em>. Kolom yang tampil: ${labelStr}. `
+    + `Kode pemanggilan tersedia: ${codeStr}. `
+    + `Hasil pemanggilan kolom dikirim dengan format <strong>bold</strong>. `
+    + `Contoh: jika kolom web hanya <strong>Nama</strong>, mengisi pesan cukup panggil <strong>{nama}</strong>. Saat dikirim, kode diganti dengan isi kolom pada tabel. `
+    + `Kode tidak dikenal ditolak.`;
+}
+
+// ---------- Image attachment ----------
+$('imageFile').onchange = () => {
+  const file = $('imageFile').files && $('imageFile').files[0];
+  if (!file) { clearImage(); return; }
+  if (!file.type || !file.type.startsWith('image/')) {
+    alert('File harus berupa gambar (JPG/PNG/WEBP/GIF).');
+    clearImage();
+    return;
+  }
+  if (file.size > 8 * 1024 * 1024) {
+    alert('Ukuran gambar maksimal 8 MB.');
+    clearImage();
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    selectedImage = reader.result;
+    selectedImageName = file.name;
+    $('imagePreview').src = selectedImage;
+    $('imageFileName').textContent = file.name;
+    $('imagePreviewWrap').style.display = 'flex';
+  };
+  reader.onerror = () => { alert('Gagal membaca file gambar.'); clearImage(); };
+  reader.readAsDataURL(file);
+};
+
+function clearImage() {
+  selectedImage = null;
+  selectedImageName = '';
+  $('imageFile').value = '';
+  $('imagePreview').src = '';
+  $('imageFileName').textContent = '';
+  $('imagePreviewWrap').style.display = 'none';
+}
+$('btnRemoveImage').onclick = clearImage;
+
+// range penerima: Dari..Sampai mengikuti ID di tabel Daftar Penerima (1-based, inclusive).
+function recipientsInRange() {
+  const total = recipients.length;
+  let from = parseInt($('rangeFrom') ? $('rangeFrom').value : '1', 10);
+  let to = parseInt($('rangeTo') ? $('rangeTo').value : '200', 10);
+  if (!Number.isFinite(from)) from = 1;
+  if (!Number.isFinite(to)) to = 200;
+  from = Math.max(1, Math.floor(from));
+  to = Math.max(1, Math.floor(to));
+  if ($('rangeFrom')) $('rangeFrom').value = from;
+  if ($('rangeTo')) $('rangeTo').value = to;
+  if (to < from) { alert(`Sampai (${to}) tidak boleh lebih kecil dari Dari (${from}).`); return null; }
+  return recipients.slice(from - 1, to);   // slice end exclusive; Dari/Sampai inclusive
+}
+
+$('btnSend').onclick = async () => {
+  if (recipients.length === 0) { alert('Daftar penerima kosong.'); return; }
+  const message = $('message').value;
+  if (!message.trim() && !selectedImage) { alert('Pesan atau gambar tidak boleh kosong.'); return; }
+  const selectedRecipients = recipientsInRange(); if (selectedRecipients === null) return;
+  if (selectedRecipients.length === 0) { alert('Range Dari/Sampai tidak memilih penerima.'); return; }
+  const n = selectedRecipients.length;
+  const confirmMsg =
+    `Jika ada kesalahan/typo pada pesan yang telah dikirim bukanlah kesalahan dari sistem.\n` +
+    `Silahkan cek kembali pesan yang anda input.\n` +
+    `Kirim pesan ke ${n} nomor?`;
+  if (!confirm(confirmMsg)) return;
+  $('btnSend').disabled = true;
+  $('btnStop').disabled = false;
+  $('logBox').innerHTML = '';
+  $('reportCard').classList.add('hidden');
+  document.querySelector('#reportTable tbody').innerHTML = '';
+  $('statSent').textContent = '0';
+  $('statFailed').textContent = '0';
+  $('statNotRegistered').textContent = '0';
+  $('statOtherFailed').textContent = '0';
+  $('statTotal').textContent = n;
+  $('progressBar').style.width = '0%';
+  $('progressText').textContent = 'Memulai...';
+  try {
+    const d = await api('/api/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        numbers: selectedRecipients,   // hanya range Dari..Sampai yang dikirim
+        message,
+        messageHeader: $('messageHeader').value,
+        messageLink: $('messageLink') ? $('messageLink').value : '',
+        image: selectedImage,
+        imageName: selectedImageName,
+        nameColumn,
+        numberColumn,
+        recipientColumns: recVisibleColumns.map(k => ({ key: k, label: recColumnLabels[k] || REC_COL_LABELS[k] || k })),
+        delayMin: parseFloat($('delayMin').value) || 0,
+        delayMax: parseFloat($('delayMax').value) || 0,
+        countryCode: '62'
+      })
+    });
+    if (!d.ok) throw new Error(d.error);
+    currentJobId = d.jobId;
+    startPollingJob();
+  } catch (e) {
+    alert('Error: ' + e.message);
+    $('btnSend').disabled = false;
+    $('btnStop').disabled = true;
+  }
+};
+
+$('btnStop').onclick = async () => {
+  if (!currentJobId) return;
+  await api('/api/jobs/' + currentJobId + '/stop', { method: 'POST' });
+};
+
+function startPollingJob() {
+  if (pollTimer) clearInterval(pollTimer);
+  const jobId = currentJobId;
+  pollTimer = setInterval(async () => {
+    if (!currentJobId) return;
+    try {
+      const d = await api('/api/jobs/' + currentJobId);
+      if (!d.ok) return;
+      const j = d.job;
+      const reasons = j.failureReasons || {};
+      const notRegistered = reasons['Nomor tidak terdaftar di WhatsApp'] || 0;
+      const otherFailed = Math.max(0, j.failed - notRegistered);
+
+      $('statTotal').textContent = j.total;
+      $('statSent').textContent = j.sent;
+      $('statFailed').textContent = j.failed;
+      $('statNotRegistered').textContent = notRegistered;
+      $('statOtherFailed').textContent = otherFailed;
+
+      const pct = j.total ? Math.round(((j.sent + j.failed) / j.total) * 100) : 0;
+      $('progressBar').style.width = pct + '%';
+      const breakdown = Object.entries(reasons)
+        .filter(([, count]) => count > 0)
+        .map(([reason, count]) => `${reason}: ${count}`)
+        .join(', ');
+      $('progressText').textContent = `Status: ${j.status} | Terkirim ${j.sent}/${j.total} | Gagal ${j.failed}`
+        + (breakdown ? ` | Rincian gagal: ${breakdown}` : '')
+        + (j.current ? ` | Sedang: ${j.current}` : '');
+
+      // render log: SETIAP proses sistem ditampilkan; hanya 1 baris, bergantian saat proses berikutnya.
+      const box = $('logBox');
+      const last = (j.logs && j.logs.length) ? j.logs[j.logs.length - 1] : null;
+      // pesan log 1 baris: proses yang sedang dikerjakan; kalau ada hasil terakhir, jadikan konteks.
+      const line = j.process
+        || (last
+            ? `[${last.id}] ${last.number} - ${last.status === 'sent' ? 'terkirim' : 'gagal'}${last.reason ? ' (' + last.reason + ')' : ''}`
+            : `Status: ${j.status}`);
+      // klasifikasi log: keberhasilan hijau, kegagalan merah (tema terang + gelap)
+      let cls = '';
+      if (/^Terkirim\b/i.test(line)) cls = 'ok';
+      else if (/^Gagal\b/i.test(line) || /^Error\b/i.test(line) || /tidak terdaftar/i.test(line)) cls = 'fail';
+      else if (/^Selesai\b/i.test(line)) cls = /\bgagal\s+[1-9]/i.test(line) ? 'fail' : 'ok';
+      else if (/\bgagal\b/i.test(line) || /\berror\b/i.test(line)) cls = 'fail';
+      else if (/\bterkirim\b/i.test(line)) cls = 'ok';
+      box.innerHTML = `<div class="log-line ${cls}" title="${escapeHtml(line)}">${escapeHtml(line)}</div>`;
+      box.scrollTop = 0;
+
+      if (j.status === 'done' || j.status === 'stopped' || j.status === 'error') {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        $('btnSend').disabled = false;
+        $('btnStop').disabled = true;
+        loadReport(jobId);
+      }
+    } catch (e) {}
+  }, 1000);
+}
+
+async function loadReport(jobId) {
+  try {
+    const d = await api('/api/jobs/' + jobId + '/report');
+    if (!d.ok) return;
+    const j = d.job;
+    const tbody = document.querySelector('#reportTable tbody');
+    tbody.innerHTML = (j.results || []).map(r => `
+      <tr class="${r.status === 'failed' ? 'report-failed' : ''}">
+        <td>${r.id}</td>
+        <td>${escapeHtml(r.name || '-')}</td>
+        <td>${escapeHtml(r.number)}</td>
+        <td><span class="status-badge ${r.status === 'sent' ? 'sent' : 'failed'}">${r.status === 'sent' ? 'Terkirim' : 'Gagal'}</span></td>
+        <td>${escapeHtml(r.reason || '-')}</td>
+      </tr>
+    `).join('');
+    $('reportSummary').textContent = `Total ${j.total} | Terkirim ${j.sent} | Gagal ${j.failed}`;
+    $('reportCard').classList.remove('hidden');
+    $('btnDownloadPdf').onclick = () => {
+      const a = document.createElement('a');
+      a.href = '/api/jobs/' + encodeURIComponent(jobId) + '/report.pdf';
+      a.download = `laporan-wa-${jobId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    };
+    $('reportCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {}
+}
+</script>
+</body>
+</html>

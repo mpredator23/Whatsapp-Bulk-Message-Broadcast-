@@ -1,0 +1,22 @@
+{
+  "name": "whatsapp-bulk-messages-system",
+  "version": "1.0.0",
+  "description": "Whatsapp Bulk Messages System - broadcast WhatsApp messages from a Google Sheet list",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "googleapis": "^144.0.0",
+    "multer": "^1.4.5-lts.1",
+    "qrcode": "^1.5.4",
+    "whatsapp-web.js": "github:pedroslopez/whatsapp-web.js",
+    "xlsx": "^0.18.5"
+  },
+  "allowScripts": {
+    "puppeteer@24.38.0": true
+  }
+}

@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+
+# WhatsApp session/cache
+.wwebjs_auth/
+.wwebjs_cache/
+.session*
+session*
+
+# Secrets / environment
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets/
+credentials/
+credentials.json
+apikey.json
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Temporary backups / debug artifacts created during development
+*.backup
+*.bak
+*.tmp
+*.old
+server-dbg.js
+public/index.html.backup
+public/index.html.before-source-tabs.backup
+server.js.before-source-tabs.backup
+
+# Build output
+dist/
+build/
+coverage/

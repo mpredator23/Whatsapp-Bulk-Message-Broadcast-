@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const auth = require('./auth');
 const path = require('path');
 const fs = require('fs');
 const qrcode = require('qrcode');
@@ -19,10 +20,19 @@ const app = express();
 app.use(cors({ origin: true }));   // allow GitHub Pages frontend to call backend API when backend is reachable
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
-const auth = require('./auth');
-auth.install(app, express);   // /api/* wajib login
+
+// halaman utama hanya untuk user terautentikasi; halaman awal = login.
+// Harus dipasang SEBELUM express.static agar `/index.html` tidak langsung disajikan.
+const PUBLIC_DIR = path.join(__dirname, 'public');
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (req.path !== '/' && req.path !== '/index.html') return next();
+  return auth.requireWebAuth(req, res, () => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
+});
+app.use(express.static(PUBLIC_DIR, { index: false }));
+auth.install(app, express);   // /api/* wajib login (kecuali health & auth login)
 auth.init().catch(e => console.error('[AUTH] init gagal:', e.message));
+app.get('/login', (req, res) => res.redirect(302, '/login.html'));
 
 const PORT = process.env.PORT || 3000;
 
@@ -1756,6 +1766,7 @@ app.post('/api/send', async (req, res) => {
   const jobId = 'job_' + (++jobCounter);
   const job = {
     id: jobId,
+    userId: req.user || null,     // pemisahan job per akun login
     status: 'running', // running | done | stopped | error
     total: list.length,
     sent: 0,
@@ -1847,15 +1858,22 @@ app.post('/api/send', async (req, res) => {
   res.json({ ok: true, jobId, total: list.length });
 });
 
+function getOwnedJob(req, id) {
+  const job = jobs.get(id);
+  if (!job) return null;
+  if (job.userId && req.user && job.userId !== req.user) return null;
+  return job;
+}
+
 app.post('/api/jobs/:id/stop', (req, res) => {
-  const job = jobs.get(req.params.id);
+  const job = getOwnedJob(req, req.params.id);
   if (!job) return res.status(404).json({ ok: false, error: 'job not found' });
   job.stopRequested = true;
   res.json({ ok: true });
 });
 
 app.get('/api/jobs/:id', (req, res) => {
-  const job = jobs.get(req.params.id);
+  const job = getOwnedJob(req, req.params.id);
   if (!job) return res.status(404).json({ ok: false, error: 'job not found' });
   res.json({ ok: true, job: {
     id: job.id, status: job.status, total: job.total, sent: job.sent,
@@ -1868,7 +1886,7 @@ app.get('/api/jobs/:id', (req, res) => {
 });
 
 app.get('/api/jobs/:id/report', (req, res) => {
-  const job = jobs.get(req.params.id);
+  const job = getOwnedJob(req, req.params.id);
   if (!job) return res.status(404).json({ ok: false, error: 'job not found' });
   res.json({ ok: true, job: {
     id: job.id, status: job.status, total: job.total, sent: job.sent,
@@ -1879,7 +1897,7 @@ app.get('/api/jobs/:id/report', (req, res) => {
 });
 
 app.get('/api/jobs/:id/report.pdf', (req, res) => {
-  const job = jobs.get(req.params.id);
+  const job = getOwnedJob(req, req.params.id);
   if (!job) return res.status(404).json({ ok: false, error: 'job not found' });
   try {
     const pdf = buildReportPdf(job);
@@ -1893,9 +1911,9 @@ app.get('/api/jobs/:id/report.pdf', (req, res) => {
 });
 
 app.get('/api/jobs', (req, res) => {
-  res.json({ ok: true, jobs: Array.from(jobs.values()).map(j => ({
-    id: j.id, status: j.status, total: j.total, sent: j.sent, failed: j.failed, startedAt: j.startedAt, endedAt: j.endedAt
-  })) });
+  res.json({ ok: true, jobs: Array.from(jobs.values())
+    .filter(j => !j.userId || j.userId === req.user)
+    .map(j => ({ id: j.id, status: j.status, total: j.total, sent: j.sent, failed: j.failed, startedAt: j.startedAt, endedAt: j.endedAt })) });
 });
 
 // short URL redirect (link panjang dipangkas; fungsi URL asli dipertahankan termasuk query/hash)

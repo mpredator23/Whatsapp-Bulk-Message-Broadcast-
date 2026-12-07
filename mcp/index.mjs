@@ -5,11 +5,14 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 
 const BASE = (process.env.WA_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+const WA_API_TOKEN = process.env.WA_API_TOKEN || process.env.WA_TOKEN || '';
 
 async function call(method, path, body) {
+  const headers = body ? { 'Content-Type': 'application/json' } : {};
+  if (WA_API_TOKEN) headers.Authorization = 'Bearer ' + WA_API_TOKEN;
   const res = await fetch(BASE + path, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: Object.keys(headers).length ? headers : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();

@@ -17,6 +17,7 @@
   }
   * { box-sizing: border-box; min-width: 0; }
   html { width:100%; }
+  body.auth-pending { visibility:hidden !important; }   /* jangan tampilkan halaman utama sebelum login */
   body { margin:0; width:100%; min-width:0; font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); -webkit-text-size-adjust:100%; }
   img { max-width:100%; height:auto; }
   header { background: linear-gradient(135deg, var(--dark), var(--green)); color:#fff; padding: 20px 24px; box-shadow: 0 2px 8px rgba(0,0,0,.15); width:100%; }
@@ -255,16 +256,7 @@
   [data-theme="dark"] .manual-table .row-no { background:#0b1220; }
 </style>
 </head>
-<body>
-<div id="loginOverlay" style="display:none;position:fixed;inset:0;z-index:99999;background:#f3f4f6;align-items:center;justify-content:center;font-family:inherit">
-  <form id="loginForm" style="background:#fff;padding:28px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.12);width:min(340px,90vw);display:flex;flex-direction:column;gap:12px">
-    <h2 style="margin:0">Login</h2>
-    <input id="loginUser" placeholder="Username" autocomplete="username" required style="padding:10px;border:1px solid #ccc;border-radius:8px">
-    <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password" required style="padding:10px;border:1px solid #ccc;border-radius:8px">
-    <div id="loginErr" style="color:#c00;font-size:13px;min-height:16px"></div>
-    <button type="submit" class="primary">Masuk</button>
-  </form>
-</div>
+<body class="auth-pending">
 <header>
   <div class="header-inner">
     <div>
@@ -489,9 +481,11 @@ const API_BASE = /github\.io$/.test(location.hostname) ? 'https://whatsapp-bulk-
 const TOKEN_KEY = 'wa_token';
 function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
 function showLogin(msg) {
-  $('loginOverlay').style.display = 'flex';
-  $('loginErr').textContent = msg || '';
+  try { if (msg) sessionStorage.setItem('wa_login_message', msg); } catch (e) {}
+  const suffix = msg ? '?msg=' + encodeURIComponent(msg) : '';
+  window.location.replace('login.html' + suffix);
 }
+function revealApp() { document.body.classList.remove('auth-pending'); }
 function appUrl(path) {
   const t = getToken();
   return API_BASE + path + (t && /^\/api\/(jobs|readme)/.test(path) ? (path.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(t) : '');
@@ -509,23 +503,15 @@ window.fetch = async (url, opts) => {
   }
   return res;
 };
-$('loginForm').onsubmit = async (e) => {
-  e.preventDefault();
-  $('loginErr').textContent = '';
+async function checkAuthenticated() {
+  if (!getToken()) { showLogin(); return; }
   try {
-    const r = await fetch(API_BASE + '/api/auth/login', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value })
-    });
-    const d = await r.json();
-    if (!d.ok) throw new Error(d.error || 'Login gagal');
-    localStorage.setItem(TOKEN_KEY, d.token);
-    $('loginPass').value = '';
-    $('loginOverlay').style.display = 'none';
-    pollStatus();
-  } catch (err) { $('loginErr').textContent = err.message; }
-};
-if (!getToken()) showLogin();
+    const r = await _fetch(appUrl('/api/auth/me'));
+    if (!r.ok) { localStorage.removeItem(TOKEN_KEY); showLogin('Sesi berakhir, silakan login.'); return; }
+    revealApp();
+  } catch (e) { showLogin('Gagal koneksi API backend.'); }
+}
+checkAuthenticated();
 let sheetRecipients = [];   // hasil terbaru dari Google Sheet
 let manualRecipients = [];  // nomor yang ditambahkan manual
 let recipients = [];        // gabungan sheet + manual

@@ -64,6 +64,19 @@ function throttled(ip) {
   return a.n >= 10;
 }
 
+function requireAuth(req, res, next) {
+  if (!dbReady) return res.status(503).json({ ok: false, error: 'Login belum dikonfigurasi di server.' });
+  const d = readToken(tokenFrom(req));
+  if (!d) return res.status(401).json({ ok: false, error: 'Unauthorized' });
+  req.user = d.u;
+  next();
+}
+
+function requireWebAuth(req, res, next) {
+  if (readToken(tokenFrom(req)) && dbReady) return next();
+  res.redirect(302, '/login.html');
+}
+
 function install(app, express) {
   app.post('/api/auth/login', async (req, res) => {
     if (!dbReady) return res.status(503).json({ ok: false, error: 'Login belum dikonfigurasi di server.' });
@@ -94,11 +107,7 @@ function install(app, express) {
   // semua /api lain wajib login (kecuali health & short link /s/:id)
   app.use('/api', (req, res, next) => {
     if (req.path === '/health' || req.method === 'OPTIONS') return next();
-    if (!dbReady) return res.status(503).json({ ok: false, error: 'Login belum dikonfigurasi di server.' });
-    const d = readToken(tokenFrom(req));
-    if (!d) return res.status(401).json({ ok: false, error: 'Unauthorized' });
-    req.user = d.u;
-    next();
+    return requireAuth(req, res, next);
   });
 }
 
@@ -108,4 +117,4 @@ function tokenFrom(req) {
   return req.query && req.query.token;
 }
 
-module.exports = { init, install };
+module.exports = { init, install, requireAuth, requireWebAuth };

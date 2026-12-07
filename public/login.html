@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Login - Whatsapp Bulk Messages System</title>
+<style>
+  :root { --green:#25D366; --dark:#075E54; --bg:#f0f2f5; --card:#fff; --text:#1f2937; --muted:#6b7280; --danger:#ef4444; }
+  [data-theme="dark"] { --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --danger:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); color:var(--text); font-family:'Segoe UI',Arial,sans-serif; padding:18px; }
+  .card { background:var(--card); border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.12); padding:28px; width:min(380px,92vw); display:flex; flex-direction:column; gap:12px; }
+  h1 { margin:0; font-size:20px; color:var(--dark); }
+  p { margin:0; color:var(--muted); font-size:13px; }
+  input { width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; background:transparent; color:var(--text); }
+  button { padding:10px 16px; border:none; border-radius:8px; font-weight:700; cursor:pointer; background:var(--green); color:#fff; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .err { color:var(--danger); font-size:13px; min-height:16px; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Login</h1>
+  <p>Masuk untuk memakai WhatsApp Broadcast. Sesi terpisah per akun.</p>
+  <form id="loginForm">
+    <label for="loginUser">Username</label>
+    <input id="loginUser" name="username" autocomplete="username" required />
+    <label for="loginPass">Password</label>
+    <input id="loginPass" name="password" type="password" autocomplete="current-password" required />
+    <div class="err" id="loginErr"></div>
+    <button id="submitBtn" type="submit">Masuk</button>
+  </form>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const API_BASE = /github\.io$/.test(location.hostname) ? 'https://whatsapp-bulk-message-broadcast-production.up.railway.app' : '';
+const TOKEN_KEY = 'wa_token';
+try { document.documentElement.setAttribute('data-theme', localStorage.getItem('wa_bulk_theme') || 'light'); } catch (e) {}
+
+// sudah punya token valid -> tidak perlu halaman login
+(async () => {
+  try {
+    const t = localStorage.getItem(TOKEN_KEY) || '';
+    if (t) {
+      const r = await fetch(API_BASE + '/api/auth/me', { headers: { Authorization: 'Bearer ' + t } });
+      if (r.ok) { window.location.replace('index.html'); return; }
+      localStorage.removeItem(TOKEN_KEY);
+    }
+  } catch (e) {}
+})();
+
+try {
+  const q = new URLSearchParams(location.search).get('msg');
+  if (q) $('loginErr').textContent = q;
+  else { const s = sessionStorage.getItem('wa_login_message'); if (s) $('loginErr').textContent = s; sessionStorage.removeItem('wa_login_message'); }
+} catch (e) {}
+
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('loginErr').textContent = '';
+  $('submitBtn').disabled = true;
+  try {
+    const r = await fetch(API_BASE + '/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) throw new Error(d.error || 'Login gagal');
+    localStorage.setItem(TOKEN_KEY, d.token);
+    $('loginPass').value = '';
+    window.location.replace('index.html');
+  } catch (err) {
+    $('loginErr').textContent = err.message || 'Login gagal';
+  } finally { $('submitBtn').disabled = false; }
+};
+</script>
+</body>
+</html>

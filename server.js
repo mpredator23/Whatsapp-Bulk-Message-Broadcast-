@@ -22,6 +22,8 @@ app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 3000;
+// Chrome: env var (Docker/Railway) atau path Windows lokal
+const CHROME_PATH = process.env.PUPPETEER_EXECUTABLE_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 
 // ---------- WhatsApp client state ----------
 let waClient = null;
@@ -446,7 +448,7 @@ function initWhatsApp() {
   const client = new Client({
     authStrategy: new LocalAuth({ clientId: 'bulk' }),
     puppeteer: {
-      executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+      executablePath: CHROME_PATH,
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
     }
@@ -1916,7 +1918,7 @@ app.get('/api/readme.pdf', async (req, res) => {
     if (waClient && waClient.pupBrowser) { browser = waClient.pupBrowser; owned = false; }
     else {
       browser = await Puppeteer.launch({
-        executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+        executablePath: CHROME_PATH,
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
       });

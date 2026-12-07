@@ -12,6 +12,7 @@ const pool = process.env.DATABASE_URL
     })
   : null;
 let dbReady = false;
+const revokedTokens = new Set();   // logout server-side; token stateless tetap di-revoke di memory
 
 const b64 = (b) => Buffer.from(b).toString('base64url');
 const sign = (p) => crypto.createHmac('sha256', SECRET).update(p).digest('base64url');
@@ -22,7 +23,9 @@ function makeToken(user) {
 }
 function readToken(t) {
   if (!t || !SECRET) return null;
-  const [payload, sig] = String(t).split('.');
+  const raw = String(t);
+  if (revokedTokens.has(raw)) return null;
+  const [payload, sig] = raw.split('.');
   if (!payload || !sig) return null;
   const expected = sign(payload);
   if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
@@ -110,6 +113,12 @@ function install(app, express) {
       console.error('[AUTH] login error', e.message);
       res.status(500).json({ ok: false, error: 'Kesalahan server.' });
     }
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    for (const t of [tokenFrom(req), cookieFrom(req)]) if (t) revokedTokens.add(String(t));
+    res.append('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+    res.json({ ok: true });
   });
 
   app.get('/api/auth/me', (req, res) => {

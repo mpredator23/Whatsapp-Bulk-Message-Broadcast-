@@ -26,6 +26,12 @@
   .header-inner { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; width:100%; }
   .readme-btn { background:#fff; color: var(--dark); border:1px solid rgba(255,255,255,.6); border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; white-space:nowrap; align-self:flex-start; }
   .readme-btn:hover { background: var(--light); }
+  .user-menu { position:relative; align-self:flex-start; }
+  .user-btn { background:#fff; color: var(--dark); border:1px solid rgba(255,255,255,.6); border-radius:8px; padding:8px 12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .user-btn:hover { background: var(--light); }
+  .user-dropdown { position:absolute; top:calc(100% + 8px); right:0; min-width:140px; background: var(--card); color: var(--text); border:1px solid #d1d5db; border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.18); padding:6px; z-index:100; }
+  .user-logout { width:100%; background:#fee2e2; color:#991b1b; border:1px solid #fecaca; border-radius:8px; padding:8px 12px; font-weight:700; cursor:pointer; }
+  .user-logout:hover { background:#fecaca; }
   .header-actions { display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap; }
   .theme-btn { background:#fff; color: var(--dark); border:1px solid rgba(255,255,255,.6); border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; white-space:nowrap; align-self:flex-start; display:inline-flex; align-items:center; gap:6px; }
   .theme-btn:hover { background: var(--light); }
@@ -217,6 +223,11 @@
   [data-theme="dark"] button.danger { background:#dc2626; color:#fff; }
   [data-theme="dark"] .readme-btn, [data-theme="dark"] .theme-btn { background: var(--card); color: var(--text); border-color:#475569; }
   [data-theme="dark"] .readme-btn:hover, [data-theme="dark"] .theme-btn:hover { background:#334155; }
+  [data-theme="dark"] .user-btn { background: var(--card); color: var(--text); border-color:#475569; }
+  [data-theme="dark"] .user-btn:hover { background:#334155; }
+  [data-theme="dark"] .user-dropdown { background: var(--card); color: var(--text); border-color:#334155; }
+  [data-theme="dark"] .user-logout { background:#450a0a; color:#fecaca; border-color:#7f1d1d; }
+  [data-theme="dark"] .user-logout:hover { background:#7f1d1d; }
   /* tables */
   [data-theme="dark"] table { color: var(--text); }
   [data-theme="dark"] th { background:#0b1220; color: var(--text); }
@@ -266,6 +277,13 @@
     <div class="header-actions">
       <button type="button" id="btnTheme" class="theme-btn" title="Tema tampilan (Gelap/Terang)"><span class="theme-icon">☀️</span> <span class="theme-label">Terang</span></button>
       <button type="button" id="btnReadMe" class="readme-btn" title="Read Me">📖 Read Me</button>
+      <!-- user + logout (pojok kanan atas, sebelah kanan ReadMe) -->
+      <div class="user-menu" id="userMenu">
+        <button type="button" id="btnUser" class="user-btn" title="User" aria-haspopup="true" aria-expanded="false">👤</button>
+        <div class="user-dropdown hidden" id="userDropdown" role="menu">
+          <button type="button" id="btnUserLogout" class="user-logout" role="menuitem">Logout</button>
+        </div>
+      </div>
     </div>
   </div>
 </header>
@@ -503,6 +521,30 @@ window.fetch = async (url, opts) => {
   }
   return res;
 };
+
+// user dropdown + logout
+function closeUserMenu() {
+  if ($('userDropdown')) $('userDropdown').classList.add('hidden');
+  if ($('btnUser')) $('btnUser').setAttribute('aria-expanded', 'false');
+}
+if ($('btnUser')) $('btnUser').onclick = (e) => {
+  e.stopPropagation();
+  const open = !$('userDropdown').classList.contains('hidden');
+  if (open) closeUserMenu();
+  else { $('userDropdown').classList.remove('hidden'); $('btnUser').setAttribute('aria-expanded', 'true'); }
+};
+if ($('btnUserLogout')) $('btnUserLogout').onclick = async () => {
+  closeUserMenu();
+  const token = getToken();
+  try {
+    await _fetch(API_BASE + '/api/auth/logout', { method: 'POST', headers: token ? { Authorization: 'Bearer ' + token } : {} });
+  } catch (e) {}   // tetap logout lokal + redirect
+  try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+  window.location.replace('login.html');
+};
+document.addEventListener('click', (e) => { if ($('userMenu') && !$('userMenu').contains(e.target)) closeUserMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeUserMenu(); });
+
 async function checkAuthenticated() {
   if (!getToken()) { showLogin(); return; }
   try {

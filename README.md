@@ -20,6 +20,8 @@ Website lokal untuk mengirim pesan WhatsApp secara massal (broadcast) satu klik,
 2. PANDUAN PENGGUNAAN (ALUR KERJA)
 ========================================================================
 
+**Akun Login/Logout**: klik tombol **User** pojok kanan atas (sebelah kanan **Read Me**) → **Logout**. Logout `POST /api/auth/logout`, revoke token + hapus `wa_session`, kembali `login.html`. (Logout akun bukan Logout WhatsApp.)
+
 Langkah 1: Hubungkan Akun WhatsApp
 - Belum terhubung: Scan kode QR yang muncul di panel kiri menggunakan aplikasi WhatsApp di ponsel Anda. Klik **Hubungkan** jika QR belum tampil. 
 - **Jika QR tidak muncul**: lihat `waError`, `GET /api/status`. `lastError`, `reconnectAttempts`. `POST /api/connect`. `waLastError`. `qr`. `authenticated`. `ready`. 

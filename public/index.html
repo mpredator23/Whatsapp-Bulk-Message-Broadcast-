@@ -53,6 +53,9 @@
   .qr-box img { max-width:320px; width:100%; height:auto; border:1px solid #e5e7eb; border-radius:8px; }
   /* Koneksi WhatsApp: QR/profil kiri + tombol kanan vertikal */
   #waConnectCard { position:relative; }
+  .backend-url-row { margin:0 0 12px; }
+  .backend-url-row .row { margin-top:4px; flex-wrap:nowrap; }
+  .backend-url-row input { flex:1; }
   .wa-copyright { position:absolute; right:14px; bottom:12px; text-align:right; font-size:10px; line-height:1.25; color: var(--muted); opacity:.85; user-select:none; }
   .wa-connect-layout { display:grid; grid-template-columns: 1fr minmax(180px, 240px); gap:16px; align-items:start; }
   .wa-qr-or-profile { display:flex; align-items:center; justify-content:center; min-height:160px; }
@@ -273,6 +276,13 @@
   <!-- Connection card -->
   <div class="card" id="waConnectCard">
     <h2>Koneksi WhatsApp</h2>
+    <div class="backend-url-row">
+      <label for="backendUrl">Backend URL (Railway/server API)</label>
+      <div class="row">
+        <input id="backendUrl" placeholder="https://&lt;service&gt;.up.railway.app" />
+        <button type="button" class="secondary" id="btnSetBackend">Set Backend</button>
+      </div>
+    </div>
     <div class="wa-copyright" aria-label="copyright">@2026<br>M-PreDator23</div>
     <div class="wa-connect-layout">
       <!-- kiri: QR / profil -->
@@ -474,10 +484,21 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-// GitHub Pages hanya menyajikan frontend. Kalau halaman dibuka dari *.github.io,
-// API diarahkan ke backend lokal http://localhost:3000 (atau `window.WA_API_BASE` / `window.BACKEND_URL` bila diset).
-const API_BASE = (window.WA_API_BASE || window.BACKEND_URL || '')
+// Backend API base. GitHub Pages hanya frontend.
+// Prioritas: `window.WA_API_BASE` / `window.BACKEND_URL` > kotak Backend URL / localStorage > query `?api=` >
+// GitHub Pages fallback local backend http://localhost:3000. Untuk Railway, isi Backend URL https://<service>.up.railway.app.
+let API_BASE = '';
+function savedApiBase() { try { return localStorage.getItem('WA_API_BASE') || localStorage.getItem('BACKEND_URL') || ''; } catch (e) { return ''; } }
+function queryApiBase() { try { return new URLSearchParams(window.location.search).get('api') || ''; } catch (e) { return ''; } }
+function setApiBase(v, reload) {
+  API_BASE = String(v || '').trim().replace(/\/$/, '');
+  try { if (API_BASE) localStorage.setItem('WA_API_BASE', API_BASE); else localStorage.removeItem('WA_API_BASE'); } catch (e) {}
+  showConnectionError && showConnectionError('');
+  if (reload) location.reload();
+}
+API_BASE = (window.WA_API_BASE || window.BACKEND_URL || savedApiBase() || queryApiBase() || '')
   || (/\.github\.io$/i.test(window.location.hostname) ? 'http://localhost:3000' : '');
+API_BASE = API_BASE.trim().replace(/\/$/, '');
 function appUrl(path) { return API_BASE + path; }
 let sheetRecipients = [];   // hasil terbaru dari Google Sheet
 let manualRecipients = [];  // nomor yang ditambahkan manual
@@ -536,6 +557,16 @@ async function pollStatus() {
 }
 // foto profil akun terhubung (GET_fotoprofil) + nama di atas "Terhubung sebagai:"
 function showConnectionError(msg) { const el=$('waError'); if(el) el.textContent=msg||''; }
+
+if ($('backendUrl')) $('backendUrl').value = API_BASE || '';
+if ($('btnSetBackend')) $('btnSetBackend').onclick = () => {
+  const v = $('backendUrl').value.trim().replace(/\/$/, '');
+  if (v && !/^https?:\/\//i.test(v)) { showConnectionError('Backend URL harus diawali http:// atau https://'); return; }
+  setApiBase(v, false);
+  // restart polling pickup
+  pollStatus();
+};
+if ($('backendUrl')) $('backendUrl').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnSetBackend').click(); });
 
 function updateProfile(d) {
   const nameEl = $('profileName');

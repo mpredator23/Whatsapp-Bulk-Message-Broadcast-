@@ -23,6 +23,17 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const PORT = process.env.PORT || 3000;
 
+// Chrome / Chromium executable. Railway Docker: /usr/bin/chromium. Lokal Windows fallback.
+const CHROME_PATH = process.env.PUPPETEER_EXECUTABLE_PATH
+  || process.env.CHROME_PATH
+  || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+
+// Sesi WhatsApp persisten. Pasang volume (Railway /data) + set WA_AUTH_PATH, mis. /data/.wwebjs_auth.
+// Railway Volume bisa otomatis terpakai lewat RAILWAY_VOLUME_MOUNT_PATH.
+const WA_AUTH_PATH = process.env.WA_AUTH_PATH
+  || (process.env.RAILWAY_VOLUME_MOUNT_PATH ? path.join(process.env.RAILWAY_VOLUME_MOUNT_PATH, '.wwebjs_auth') : null)
+  || path.join(__dirname, '.wwebjs_auth');
+
 // ---------- WhatsApp client state ----------
 let waClient = null;
 let waStatus = 'disconnected'; // disconnected | initializing | qr | authenticated | ready | auth_failure
@@ -401,7 +412,7 @@ function clearReconnectTimer() {
 // Bersihkan sesi lokal yang kedaluwarsa supaya inisialisasi ulang menghasilkan QR baru
 // (bukan mencoba memulihkan sesi yang sudah dilepas dari perangkat -> loop).
 function clearStaleAuth() {
-  const sessionPath = path.join(__dirname, '.wwebjs_auth', 'session-bulk');
+  const sessionPath = path.join(WA_AUTH_PATH, 'session-bulk');
   try { fs.rmSync(sessionPath, { recursive: true, force: true }); } catch (e) {}
 }
 
@@ -444,9 +455,9 @@ function initWhatsApp() {
   waQrDataUrl = null;
 
   const client = new Client({
-    authStrategy: new LocalAuth({ clientId: 'bulk' }),
+    authStrategy: new LocalAuth({ clientId: 'bulk', dataPath: WA_AUTH_PATH }),
     puppeteer: {
-      executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+      executablePath: CHROME_PATH,
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
     }
@@ -1585,7 +1596,7 @@ app.post('/api/logout', async (req, res) => {
       try { await client.destroy(); } catch (e) {}
     }
     // remove auth folder
-    const authPath = path.join(__dirname, '.wwebjs_auth');
+    const authPath = WA_AUTH_PATH;
     try { fs.rmSync(authPath, { recursive: true, force: true }); } catch (e) {}
     res.json({ ok: true });
   } catch (e) {
@@ -1916,7 +1927,7 @@ app.get('/api/readme.pdf', async (req, res) => {
     if (waClient && waClient.pupBrowser) { browser = waClient.pupBrowser; owned = false; }
     else {
       browser = await Puppeteer.launch({
-        executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+        executablePath: CHROME_PATH,
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
       });

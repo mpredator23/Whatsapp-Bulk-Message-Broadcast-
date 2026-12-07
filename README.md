@@ -76,6 +76,17 @@ Untuk menjaga keamanan akun dari pemblokiran, perhatikan standar batasan pengiri
 - WhatsApp Business Platform (API Resmi): Menggunakan sistem tingkatan (tier) penerima unik per 24 jam: Akun Baru (250/hari), Tier 1 (2.000/hari), Tier 2 (10.000/hari), Tier 3 (100.000/hari), dan Tier 4 (tanpa batas).
 
 ========================================================================
+4a. DEPLOY RAILWAY / DOCKER
+========================================================================
+
+- `Dockerfile`. Node **20**. **Chromium** (`apt chromium`, `/usr/bin/chromium`). 
+- `PUPPETEER_SKIP_DOWNLOAD=true`. `PUPPETEER_EXECUTABLE_PATH`. **lokal Windows fallback**. **`.dockerignore`.** 
+- **`PUPPETEER_EXECUTABLE_PATH`.** `CHROME_PATH`. Railway Docker `/usr/bin/chromium`. 
+- **Port** `PORT`. `npm start`. 
+- **Sesi WhatsApp persisten**: `WA_AUTH_PATH`. `.wwebjs_auth`. **Railway Volume** `/data`. `WA_AUTH_PATH=/data/.wwebjs_auth`. `RAILWAY_VOLUME_MOUNT_PATH`. **Tanpa volume persistent**, `.wwebjs_auth`. **Scan QR lagi**. `clearStaleAuth`, `/api/logout`. 
+- **Railway** `PUPPETEER_SKIP_DOWNLOAD`. 
+
+========================================================================
 5. CATATAN TEKNIS PENGEMBANGAN (DEVELOPER NOTES)
 ========================================================================
 

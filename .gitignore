@@ -46,3 +46,4 @@ server.js.before-source-tabs.backup
 dist/
 build/
 coverage/
+mcp/node_modules

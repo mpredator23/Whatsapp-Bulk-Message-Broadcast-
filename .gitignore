@@ -47,3 +47,11 @@ dist/
 build/
 coverage/
 mcp/node_modules
+
+# Local OpenCode MCP configuration (can contain private backend URLs)
+opencode.json
+opencode.jsonc
+opencode.local.json
+opencode.local.jsonc
+.opencode/opencode.json
+.opencode/opencode.jsonc

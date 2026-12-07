@@ -10,13 +10,15 @@ Add to `opencode.json` (project) or `~/.config/opencode/opencode.json`:
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "wa-broadcast": {
-      "type": "local",
-      "command": ["node", "/ABSOLUTE/PATH/TO/mcp/index.mjs"],
-      "environment": {
-        "WA_API_URL": "https://whatsapp-bulk-message-broadcast-production.up.railway.app"
-      },
-      "enabled": true
+    "servers": {
+      "wa-broadcast": {
+        "type": "local",
+        "command": ["node", "/ABSOLUTE/PATH/TO/mcp/index.mjs"],
+        "environment": {
+          "WA_API_URL": "https://YOUR-RAILWAY-DOMAIN"
+        },
+        "disabled": false
+      }
     }
   }
 }

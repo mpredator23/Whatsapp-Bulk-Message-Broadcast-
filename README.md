@@ -101,3 +101,13 @@ Untuk menjaga keamanan akun dari pemblokiran, perhatikan standar batasan pengiri
   * GET /api/status, GET /api/fotoprofil, POST /api/disconnect, POST /api/logout — Manajemen status koneksi & sesi .wwebjs_auth.
   * GET /api/readme.pdf — Merender README.md menjadi PDF menggunakan Puppeteer/Chrome.
 - Aturan Pemeliharaan: Selalu perbarui file README.md ini setiap kali ada perubahan fitur atau struktur kode di proyek ini.
+
+## Login
+
+Semua `/api/*` (kecuali `/api/health`) butuh login. Variabel lingkungan:
+
+- `DATABASE_URL` - Postgres (di Railway: `${{Postgres.DATABASE_URL}}`)
+- `AUTH_SECRET` - string acak panjang untuk menandatangani token
+- `ADMIN_USERNAME`, `ADMIN_PASSWORD` - user admin, dibuat/disinkronkan setiap start
+
+Tanpa `DATABASE_URL`/`AUTH_SECRET`, API terkunci (503). MCP bridge: kirim `Authorization: Bearer <token>` dari `/api/auth/login`.

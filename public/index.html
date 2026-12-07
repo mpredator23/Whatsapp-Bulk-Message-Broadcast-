@@ -256,6 +256,15 @@
 </style>
 </head>
 <body>
+<div id="loginOverlay" style="display:none;position:fixed;inset:0;z-index:99999;background:#f3f4f6;align-items:center;justify-content:center;font-family:inherit">
+  <form id="loginForm" style="background:#fff;padding:28px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.12);width:min(340px,90vw);display:flex;flex-direction:column;gap:12px">
+    <h2 style="margin:0">Login</h2>
+    <input id="loginUser" placeholder="Username" autocomplete="username" required style="padding:10px;border:1px solid #ccc;border-radius:8px">
+    <input id="loginPass" type="password" placeholder="Password" autocomplete="current-password" required style="padding:10px;border:1px solid #ccc;border-radius:8px">
+    <div id="loginErr" style="color:#c00;font-size:13px;min-height:16px"></div>
+    <button type="submit" class="primary">Masuk</button>
+  </form>
+</div>
 <header>
   <div class="header-inner">
     <div>
@@ -475,8 +484,48 @@
 <script>
 const $ = (id) => document.getElementById(id);
 // Backend API base; API server tersembunyi dari tampilan & dokumentasi.
-const API_BASE = 'https://whatsapp-bulk-message-broadcast-production.up.railway.app';
-function appUrl(path) { return API_BASE + path; }
+const API_BASE = /github\.io$/.test(location.hostname) ? 'https://whatsapp-bulk-message-broadcast-production.up.railway.app' : '';  // GitHub Pages -> Railway; dilayani server sendiri -> same-origin
+// ---- Login: token disimpan di localStorage, dikirim sebagai Authorization: Bearer ----
+const TOKEN_KEY = 'wa_token';
+function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
+function showLogin(msg) {
+  $('loginOverlay').style.display = 'flex';
+  $('loginErr').textContent = msg || '';
+}
+function appUrl(path) {
+  const t = getToken();
+  return API_BASE + path + (t && /^\/api\/(jobs|readme)/.test(path) ? (path.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(t) : '');
+}
+const _fetch = window.fetch.bind(window);
+window.fetch = async (url, opts) => {
+  opts = Object.assign({}, opts);
+  if (String(url).startsWith(API_BASE + '/api')) {
+    opts.headers = Object.assign({}, opts.headers, getToken() ? { Authorization: 'Bearer ' + getToken() } : {});
+  }
+  const res = await _fetch(url, opts);
+  if (res.status === 401 && !String(url).includes('/api/auth/login')) {
+    localStorage.removeItem(TOKEN_KEY);
+    showLogin('Sesi berakhir, silakan login.');
+  }
+  return res;
+};
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('loginErr').textContent = '';
+  try {
+    const r = await fetch(API_BASE + '/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value })
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'Login gagal');
+    localStorage.setItem(TOKEN_KEY, d.token);
+    $('loginPass').value = '';
+    $('loginOverlay').style.display = 'none';
+    pollStatus();
+  } catch (err) { $('loginErr').textContent = err.message; }
+};
+if (!getToken()) showLogin();
 let sheetRecipients = [];   // hasil terbaru dari Google Sheet
 let manualRecipients = [];  // nomor yang ditambahkan manual
 let recipients = [];        // gabungan sheet + manual

@@ -20,6 +20,9 @@ app.use(cors({ origin: true }));   // allow GitHub Pages frontend to call backen
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+const auth = require('./auth');
+auth.install(app, express);   // /api/* wajib login
+auth.init().catch(e => console.error('[AUTH] init gagal:', e.message));
 
 const PORT = process.env.PORT || 3000;
 

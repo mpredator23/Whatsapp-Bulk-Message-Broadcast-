@@ -57,6 +57,8 @@
   .wa-connect-layout { display:grid; grid-template-columns: 1fr minmax(180px, 240px); gap:16px; align-items:start; }
   .wa-qr-or-profile { display:flex; align-items:center; justify-content:center; min-height:160px; }
   .wa-controls { display:flex; flex-direction:column; gap:10px; align-items:stretch; }
+  .wa-error { color: var(--danger); font-size:12px; white-space:pre-wrap; word-break:break-word; max-height:110px; overflow:auto; }
+  .wa-error:empty { display:none; }
   .wa-buttons-vertical { display:flex; flex-direction:column; gap:8px; }
   .wa-buttons-vertical button { width:100%; }
   .wa-controls .status-pill { align-self:flex-end; }
@@ -289,6 +291,7 @@
       </div>
       <!-- kanan: status + tombol fungsi vertikal -->
       <div class="wa-controls">
+        <div class="wa-error" id="waError" role="alert"></div>
         <span class="status-pill" id="statusPill">disconnected</span>
         <div class="wa-buttons-vertical">
           <button class="primary" id="btnConnect">Hubungkan</button>
@@ -525,9 +528,15 @@ async function pollStatus() {
     if (d.qr) { $('qrImg').src = d.qr; }
     else { $('qrImg').src = ''; }   // QR baru akan muncul otomatis saat proses scan QR diulang
     updateProfile(d);
-  } catch (e) {}
+    // diagnosa kenapa QR tidak muncul
+    showConnectionError(d.lastError || d.error || '');
+  } catch (e) {
+    showConnectionError('Gagal koneksi API backend: ' + e.message + (API_BASE ? ' (API_BASE=' + API_BASE + ')' : ''));
+  }
 }
 // foto profil akun terhubung (GET_fotoprofil) + nama di atas "Terhubung sebagai:"
+function showConnectionError(msg) { const el=$('waError'); if(el) el.textContent=msg||''; }
+
 function updateProfile(d) {
   const nameEl = $('profileName');
   const imgEl = $('profileImg');

@@ -40,6 +40,7 @@ let waStatus = 'disconnected'; // disconnected | initializing | qr | authenticat
 let waQrDataUrl = null;
 let waInfo = null;
 let waLastDisconnect = null;
+let waLastError = null;        // pesan error terakhir init/reconnect WhatsApp (untuk diagnosa QR tidak muncul)
 
 // ----- Auto-reconnect (kalau WA terputus tak sengaja dari perangkat) -----
 // Ketika user tidak sengaja memutuskan WA dari perangkatnya (unlink dari ponsel,
@@ -453,6 +454,7 @@ function initWhatsApp() {
   waManualStop = false;
   waStatus = 'initializing';
   waQrDataUrl = null;
+  waLastError = null;
 
   const client = new Client({
     authStrategy: new LocalAuth({ clientId: 'bulk', dataPath: WA_AUTH_PATH }),
@@ -467,7 +469,8 @@ function initWhatsApp() {
   client.on('qr', async (qr) => {
     waStatus = 'qr';
     waReconnectAttempts = 0;                                    // QR tampil: proses scan QR dimulai ulang
-    try { waQrDataUrl = await qrcode.toDataURL(qr); } catch (e) { waQrDataUrl = null; }
+    try { waQrDataUrl = await qrcode.toDataURL(qr); waLastError = null; }
+    catch (e) { waQrDataUrl = null; waLastError = 'Gagal render QR: ' + ((e && e.message) || e); }
     console.log('[WA] QR received');
   });
   client.on('authenticated', () => { waStatus = 'authenticated'; console.log('[WA] authenticated'); });
@@ -475,11 +478,13 @@ function initWhatsApp() {
     waStatus = 'ready';
     waInfo = client.info;
     waReconnectAttempts = 0;
+    waLastError = null;
     clearReconnectTimer();
     console.log('[WA] ready', waInfo && waInfo.wid && waInfo.wid.user);
   });
   client.on('auth_failure', async (m) => {
     waStatus = 'auth_failure';
+    waLastError = String(m || 'auth_failure');
     console.log('[WA] auth_failure', m);
     if (waManualStop || !waAutoReconnect) return;
     if (waDisconnectHandling) return;
@@ -519,6 +524,7 @@ function initWhatsApp() {
 
   client.initialize().catch(async (e) => {
     waStatus = 'disconnected';
+    waLastError = String((e && e.message) || e || 'init error');   // tampilkan di frontend + /api/status
     console.error('[WA] init error', e);
     if (waClient === client) waClient = null;
     if (waManualStop || !waAutoReconnect) return;
@@ -1537,7 +1543,9 @@ app.get('/api/status', async (req, res) => {
       photo, profilePhoto: photo, profilePicUrl: photo
     } : null,
     photo, profilePhoto: photo,
-    lastDisconnect: waLastDisconnect
+    lastDisconnect: waLastDisconnect,
+    lastError: waLastError,          // diagnosa kenapa QR tidak muncul
+    reconnectAttempts: waReconnectAttempts
   });
 });
 
@@ -1559,6 +1567,8 @@ app.post('/api/connect', (req, res) => {
   }
   waManualStop = false;        // izinkan auto-reconnect lagi
   clearReconnectTimer();
+  waReconnectAttempts = 0;     // tombol Hubungkan: coba QR dari awal
+  waLastError = null;
   initWhatsApp();
   res.json({ ok: true, status: waStatus });
 });

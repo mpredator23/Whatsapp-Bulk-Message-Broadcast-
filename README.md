@@ -21,7 +21,11 @@ Website lokal untuk mengirim pesan WhatsApp secara massal (broadcast) satu klik,
 ========================================================================
 
 Langkah 1: Hubungkan Akun WhatsApp
-- Belum terhubung: Scan kode QR yang muncul di panel kiri menggunakan aplikasi WhatsApp di ponsel Anda.
+- Belum terhubung: Scan kode QR yang muncul di panel kiri menggunakan aplikasi WhatsApp di ponsel Anda. Klik **Hubungkan** jika QR belum tampil. 
+- **Jika QR tidak muncul**: lihat `waError`, `GET /api/status`. `lastError`, `reconnectAttempts`. `POST /api/connect`. `waLastError`. `qr`. `authenticated`. `ready`. 
+  - **Railway** `PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium`, `PUPPETEER_SKIP_DOWNLOAD=true`. `Dockerfile`. 
+  - **Backend reachable**. GitHub Pages `WA_API_BASE`/`BACKEND_URL`. 
+  - `.wwebjs_auth`. **Reset sesi** `Logout`. `WA_AUTH_PATH`.
 - Sudah terhubung: Kode QR akan berganti menjadi nama akun dan foto profil WhatsApp Anda. Sesi tersimpan otomatis sehingga Anda tidak perlu scan ulang setiap kali membuka aplikasi.
 - Kontrol Koneksi: Gunakan tombol vertikal di sisi kanan untuk Hubungkan, Putuskan (memutus koneksi sementara), atau Logout (reset sesi) (menghapus sesi tersimpan untuk mengganti akun).
 - Auto-Reconnect: Jika koneksi terputus secara tidak sengaja dari ponsel (misalnya sesi kedaluwarsa atau perangkat dilepas), sistem otomatis membersihkan sesi lama dan menampilkan QR baru. Pemutusan manual lewat tombol Putuskan atau Logout tidak memicu koneksi ulang otomatis.

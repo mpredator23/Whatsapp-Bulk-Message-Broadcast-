@@ -91,20 +91,6 @@ Untuk menjaga keamanan akun dari pemblokiran, perhatikan standar batasan pengiri
 - **Railway** `PUPPETEER_SKIP_DOWNLOAD`. 
 
 ========================================================================
-4b. OPENCODE MCP BRIDGE
-========================================================================
-
-- `mcp/`.
-- `mcp/index.mjs`.
-- Install `cd mcp && npm install`.
-- Config `mcp/README`. **OpenCode V2** `mcp.servers`, `command`, `environment`, `disabled`.
-- **Tools** `wa_status`, `wa_connect`, `wa_disconnect`, `wa_send_broadcast`, `wa_list_jobs`, `wa_get_job`, `wa_stop_job`, `wa_job_report`, `wa_fetch_sheet`.
-- **WA_API_URL**.
-- **`wa_send_broadcast`.**
-- `opencode mcp list`. **Connected.**
-- **API server tidak memiliki authentication.** Hanya hubungkan MCP server ke backend yang aman.
-
-========================================================================
 5. CATATAN TEKNIS PENGEMBANGAN (DEVELOPER NOTES)
 ========================================================================
 

@@ -14,8 +14,7 @@ Website lokal untuk mengirim pesan WhatsApp secara massal (broadcast) satu klik,
    (Dependensi utama termasuk multer dan xlsx untuk fitur impor file Excel/CSV.)
 2. Buka browser dan akses alamat: http://localhost:3000
 
-**GitHub Pages**: halaman web repo dideploy ke https://mpredator23.github.io/Whatsapp-Bulk-Message-Broadcast-/ . GitHub Pages menampilkan frontend `public/`. Untuk fungsi penuh (WhatsApp, Google Sheet, Import File, `/api/*`, kirim pesan, README PDF), hubungkan ke backend lokal/server/Railway. **Backend URL (Railway/server API)** `backendUrl`. **Railway URL contoh** `https://<service>.up.railway.app`. 
-**Railway production** `https://whatsapp-bulk-message-broadcast-production.up.railway.app`. Simpan `localStorage.WA_API_BASE`, query `?api=`, `window.WA_API_BASE`, `window.BACKEND_URL`. GitHub Pages hanya statis.
+**GitHub Pages**: halaman web repo dideploy ke https://mpredator23.github.io/Whatsapp-Bulk-Message-Broadcast-/ . GitHub Pages menampilkan frontend `public/`. Untuk fungsi penuh (WhatsApp, Google Sheet, Import File, `/api/*`, kirim pesan, README PDF), API backend otomatis tersambung. GitHub Pages hanya statis.
 
 ========================================================================
 2. PANDUAN PENGGUNAAN (ALUR KERJA)
@@ -25,7 +24,7 @@ Langkah 1: Hubungkan Akun WhatsApp
 - Belum terhubung: Scan kode QR yang muncul di panel kiri menggunakan aplikasi WhatsApp di ponsel Anda. Klik **Hubungkan** jika QR belum tampil. 
 - **Jika QR tidak muncul**: lihat `waError`, `GET /api/status`. `lastError`, `reconnectAttempts`. `POST /api/connect`. `waLastError`. `qr`. `authenticated`. `ready`. 
   - **Railway** `PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium`, `PUPPETEER_SKIP_DOWNLOAD=true`. `Dockerfile`. 
-  - **Backend reachable**. GitHub Pages `WA_API_BASE`/`BACKEND_URL`. 
+  - **Backend reachable**. API backend otomatis tersambung.
   - `.wwebjs_auth`. **Reset sesi** `Logout`. `WA_AUTH_PATH`.
 - Sudah terhubung: Kode QR akan berganti menjadi nama akun dan foto profil WhatsApp Anda. Sesi tersimpan otomatis sehingga Anda tidak perlu scan ulang setiap kali membuka aplikasi.
 - Kontrol Koneksi: Gunakan tombol vertikal di sisi kanan untuk Hubungkan, Putuskan (memutus koneksi sementara), atau Logout (reset sesi) (menghapus sesi tersimpan untuk mengganti akun).

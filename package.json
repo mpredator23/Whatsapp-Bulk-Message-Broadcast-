@@ -18,5 +18,6 @@
   },
   "allowScripts": {
     "puppeteer@24.38.0": true
-  }
+  },
+  "homepage": "https://mpredator23.github.io/Whatsapp-Bulk-Message-Broadcast-/"
 }

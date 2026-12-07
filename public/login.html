@@ -24,29 +24,52 @@
   .form-actions button { flex:1; }
   .register-link { color:var(--green); font-weight:700; text-decoration:none; padding:10px 4px; white-space:nowrap; }
   .register-link:hover { text-decoration:underline; }
+  .hidden { display:none !important; }
 </style>
 </head>
 <body>
 <main class="card">
-  <h1>Login</h1>
-  <p>Masuk untuk memakai WhatsApp Broadcast. Sesi terpisah per akun.</p>
-  <form id="loginForm">
-    <div class="google-login" id="googleLogin">
-      <a class="google-login-btn" id="googleLoginBtn" href="#">
-        <span class="google-mark">G</span>
-        <span>Masuk dengan Google</span>
-      </a>
-    </div>
-    <label for="loginUser">Username</label>
-    <input id="loginUser" name="username" autocomplete="username" required />
-    <label for="loginPass">Password</label>
-    <input id="loginPass" name="password" type="password" autocomplete="current-password" required />
-    <div class="err" id="loginErr"></div>
-    <div class="form-actions">
-      <button id="submitBtn" type="submit">Masuk</button>
-      <a id="registerLink" class="register-link" href="#">Daftar</a>
-    </div>
-  </form>
+  <!-- LOGIN -->
+  <section id="loginView">
+    <h1>Login</h1>
+    <p>Masuk untuk memakai WhatsApp Broadcast. Sesi terpisah per akun.</p>
+    <form id="loginForm">
+      <div class="google-login" id="googleLogin">
+        <a class="google-login-btn" id="googleLoginBtn" href="#">
+          <span class="google-mark">G</span>
+          <span>Masuk dengan Google</span>
+        </a>
+      </div>
+      <label for="loginUser">Username</label>
+      <input id="loginUser" name="username" autocomplete="username" required />
+      <label for="loginPass">Password</label>
+      <input id="loginPass" name="password" type="password" autocomplete="current-password" required />
+      <div class="err" id="loginErr"></div>
+      <div class="form-actions">
+        <button id="submitBtn" type="submit">Masuk</button>
+        <a id="registerLink" class="register-link" href="#">Daftar</a>
+      </div>
+    </form>
+  </section>
+
+  <!-- REGISTER -->
+  <section id="registerView" class="hidden">
+    <h1>Daftar</h1>
+    <p>Buat akun baru. Username boleh username atau email.</p>
+    <form id="registerForm">
+      <label for="registerUser">Username</label>
+      <input id="registerUser" name="username" autocomplete="username" required minlength="3" />
+      <label for="registerPass">Password</label>
+      <input id="registerPass" name="password" type="password" autocomplete="new-password" required minlength="8" />
+      <label for="registerConfirm">Konfirmasi Password</label>
+      <input id="registerConfirm" name="confirmPassword" type="password" autocomplete="new-password" required minlength="8" />
+      <div class="err" id="registerErr"></div>
+      <div class="form-actions">
+        <button id="registerSubmit" type="submit">Daftar</button>
+        <a id="registerBack" class="register-link" href="#">Masuk</a>
+      </div>
+    </form>
+  </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -65,15 +88,23 @@ try {
 } catch (e) {}
 
 // `Daftar`: register akun baru (username/email + password)
-let registerMode = false;
-if ($('registerLink')) $('registerLink').onclick = (e) => {
-  e.preventDefault();
-  registerMode = !registerMode;
-  $('submitBtn').textContent = registerMode ? 'Daftar' : 'Masuk';
-  $('registerLink').textContent = registerMode ? 'Masuk' : 'Daftar';
-  $('loginPass').autocomplete = registerMode ? 'new-password' : 'current-password';
+// `Daftar`: tampilan benar-benar kontainer registrasi, bukan toggle form login.
+function showRegisterView() {
+  $('loginView').classList.add('hidden');
+  $('registerView').classList.remove('hidden');
+  $('registerErr').textContent = '';
+  $('registerUser').value = '';
+  $('registerPass').value = '';
+  $('registerConfirm').value = '';
+  $('registerUser').focus();
+}
+function showLoginView() {
+  $('registerView').classList.add('hidden');
+  $('loginView').classList.remove('hidden');
   $('loginErr').textContent = '';
-};
+}
+if ($('registerLink')) $('registerLink').onclick = (e) => { e.preventDefault(); showRegisterView(); };
+if ($('registerBack')) $('registerBack').onclick = (e) => { e.preventDefault(); showLoginView(); };
 
 // login Google
 if ($('googleLoginBtn')) {
@@ -104,7 +135,7 @@ $('loginForm').onsubmit = async (e) => {
   $('loginErr').textContent = '';
   $('submitBtn').disabled = true;
   try {
-    const r = await fetch(API_BASE + (registerMode ? '/api/auth/register' : '/api/auth/login'), {
+    const r = await fetch(API_BASE + '/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value })
@@ -117,6 +148,35 @@ $('loginForm').onsubmit = async (e) => {
   } catch (err) {
     $('loginErr').textContent = err.message || 'Login gagal';
   } finally { $('submitBtn').disabled = false; }
+};
+
+// REGISTER: username + password + konfirmasi password. Validasi lalu POST database.
+$('registerForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('registerErr').textContent = '';
+  const username = $('registerUser').value.trim();
+  const password = $('registerPass').value;
+  const confirm = $('registerConfirm').value;
+  if (!username || !password || !confirm) { $('registerErr').textContent = 'Semua kolom wajib diisi.'; return; }
+  if (username.length < 3) { $('registerErr').textContent = 'Username minimal 3 karakter.'; return; }
+  if (password.length < 8) { $('registerErr').textContent = 'Password minimal 8 karakter.'; return; }
+  if (password !== confirm) { $('registerErr').textContent = 'Konfirmasi password tidak sama.'; return; }
+  $('registerSubmit').disabled = true;
+  try {
+    const r = await fetch(API_BASE + '/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })   // backend menyimpan password ter-hash; konfirmasi tidak dikirim
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!d.ok) throw new Error(d.error || 'Daftar gagal');
+    localStorage.setItem(TOKEN_KEY, d.token);   // otomatis authenticated
+    $('registerPass').value = '';
+    $('registerConfirm').value = '';
+    window.location.replace('index.html');
+  } catch (err) {
+    $('registerErr').textContent = err.message || 'Daftar gagal';
+  } finally { $('registerSubmit').disabled = false; }
 };
 </script>
 </body>

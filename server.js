@@ -3,6 +3,7 @@ const cors = require('cors');
 const auth = require('./auth');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const qrcode = require('qrcode');
 const multer = require('multer');
 const XLSX = require('xlsx');
@@ -47,42 +48,57 @@ const WA_AUTH_PATH = process.env.WA_AUTH_PATH
   || (process.env.RAILWAY_VOLUME_MOUNT_PATH ? path.join(process.env.RAILWAY_VOLUME_MOUNT_PATH, '.wwebjs_auth') : null)
   || path.join(__dirname, '.wwebjs_auth');
 
-// ---------- WhatsApp client state ----------
-let waClient = null;
-let waStatus = 'disconnected'; // disconnected | initializing | qr | authenticated | ready | auth_failure
-let waQrDataUrl = null;
-let waInfo = null;
-let waLastDisconnect = null;
-let waLastError = null;        // pesan error terakhir init/reconnect WhatsApp (untuk diagnosa QR tidak muncul)
-
-// ----- Auto-reconnect (kalau WA terputus tak sengaja dari perangkat) -----
-// Ketika user tidak sengaja memutuskan WA dari perangkatnya (unlink dari ponsel,
-// sesi kedaluwarsa, auth_failure, dsb.), sistem mendeteksi koneksi terputus lalu
-// secara otomatis mengulangi proses dari scan QR.
-let waManualStop = false;        // user sengaja klik Putuskan/Logout di aplikasi ini
-let waAutoReconnect = true;      // auto retry dari scan QR saat putus tak sengaja
-let waReconnectTimer = null;
-let waReconnectAttempts = 0;
-let waDisconnectHandling = false;
+// ---------- WhatsApp client state: per-user session ----------
+const waSessions = new Map();       // key user -> independent WhatsApp session
 const WA_RECONNECT_MAX_ATTEMPTS = 10;
 
-// Authenticated berarti sesi sudah lolos login dan sudah bisa dipakai untuk mengirim.
-// Ready adalah status yang lebih matang, tetapi kita tidak boleh memblokir pengiriman
-// hanya karena event 'ready' belum/tidak pernah terpanggil.
-function isWaUsable() {
-  return !!waClient && (waStatus === 'ready' || waStatus === 'authenticated');
+function waSessionKey(userId) {
+  const raw = String(userId || '').trim();
+  if (!raw) throw new Error('User session wajib untuk sesi WhatsApp.');
+  return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 32);
 }
 
-function sleepMs(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function makeWaSession(userId) {
+  const key = waSessionKey(userId);
+  return {
+    key,
+    userId: String(userId),
+    client: null,
+    status: 'disconnected', // disconnected | initializing | qr | authenticated | ready | auth_failure
+    qrDataUrl: null,
+    info: null,
+    lastDisconnect: null,
+    lastError: null,
+    manualStop: false,
+    autoReconnect: true,
+    reconnectTimer: null,
+    reconnectAttempts: 0,
+    disconnectHandling: false,
+    clientId: 'wa_' + key,
+    authPath: path.join(WA_AUTH_PATH, key)
+  };
 }
+
+function getWaSession(userId) {
+  const raw = String(userId || '').trim();
+  if (!raw) throw new Error('User session wajib.');
+  if (!waSessions.has(raw)) waSessions.set(raw, makeWaSession(raw));
+  return waSessions.get(raw);
+}
+
+function reqWaSession(req) { return getWaSession(req.user || 'unknown'); }
+
+function isWaUsable(session) {
+  return !!session && !!session.client && (session.status === 'ready' || session.status === 'authenticated');
+}
+
+function sleepMs(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
 // Event 'authenticated' bisa muncul sebelum window.WWebJS (LoadUtils) selesai di-inject.
-// Mengirim sebelum itu menyebabkan: Cannot read properties of undefined (reading 'getChat').
-async function pageHasSendSupport() {
-  if (!waClient || !waClient.pupPage) return false;
+async function pageHasSendSupport(session) {
+  if (!session || !session.client || !session.client.pupPage) return false;
   try {
-    return await waClient.pupPage.evaluate(() => {
+    return await session.client.pupPage.evaluate(() => {
       return typeof window !== 'undefined'
         && typeof window.Store !== 'undefined'
         && typeof window.Store.WidFactory !== 'undefined'
@@ -90,58 +106,41 @@ async function pageHasSendSupport() {
         && typeof window.WWebJS.getChat === 'function'
         && typeof window.WWebJS.sendMessage === 'function';
     });
-  } catch (e) {
-    return false;
-  }
+  } catch (e) { return false; }
 }
 
-async function storeIsReady() {
-  if (!waClient || !waClient.pupPage) return false;
+async function storeIsReady(session) {
+  if (!session || !session.client || !session.client.pupPage) return false;
   try {
-    return await waClient.pupPage.evaluate(() => {
+    return await session.client.pupPage.evaluate(() => {
       return typeof window !== 'undefined' && typeof window.Store !== 'undefined' && typeof window.Store.WidFactory !== 'undefined';
     });
-  } catch (e) {
-    return false;
-  }
+  } catch (e) { return false; }
 }
 
-async function ensureWaWebJsReady(maxMs = 30000) {
-  if (!waClient || !waClient.pupPage) return false;
+async function ensureWaWebJsReady(session, maxMs = 30000) {
+  if (!session || !session.client || !session.client.pupPage) return false;
   const startedAt = Date.now();
-
   while (Date.now() - startedAt < maxMs) {
-    if (await pageHasSendSupport()) {
-      if (waStatus !== 'ready') {
-        waStatus = 'ready';
-        try { waInfo = waClient.info || waInfo; } catch (e) {}
-      }
+    if (await pageHasSendSupport(session)) {
+      if (session.status !== 'ready') { session.status = 'ready'; try { session.info = session.client.info || session.info; } catch (e) {} }
       return true;
     }
-
-    // Kalau Store sudah ada tapi WWebJS belum di-inject, inject sendiri.
-    // Ini fallback kalau event ready/LoadUtils dari whatsapp-web.js belum sempat jalan atau gagal.
-    if (LoadUtils && await storeIsReady()) {
-      try {
-        await waClient.pupPage.evaluate(LoadUtils);
-      } catch (e) {
-        console.warn('[WA] gagal inject LoadUtils:', e.message);
-      }
+    if (LoadUtils && await storeIsReady(session)) {
+      try { await session.client.pupPage.evaluate(LoadUtils); }
+      catch (e) { console.warn('[WA] gagal inject LoadUtils:', e.message); }
       await sleepMs(400);
-      if (await pageHasSendSupport()) {
-        if (waStatus !== 'ready') {
-          waStatus = 'ready';
-          try { waInfo = waClient.info || waInfo; } catch (e) {}
-        }
+      if (await pageHasSendSupport(session)) {
+        if (session.status !== 'ready') { session.status = 'ready'; try { session.info = session.client.info || session.info; } catch (e) {} }
         return true;
       }
     }
-
     await sleepMs(400);
   }
-
-  return pageHasSendSupport();
+  return pageHasSendSupport(session);
 }
+
+
 
 function isWWebJsNotReadyError(e) {
   const msg = String((e && e.message) || e || '');
@@ -392,21 +391,21 @@ async function sendOneMessage(client, target, media, personalized, extraOptions 
   }
 }
 
-async function sendOneMessageWithRetry(client, target, media, personalized) {
+async function sendOneMessageWithRetry(session, target, media, personalized) {
+  const client = session.client;
   try {
     await sendOneMessage(client, target, media, personalized);
     return;
   } catch (e) {
     if (isWWebJsNotReadyError(e)) {
       // window.WWebJS belum di-inject: coba inject + tunggu, lalu kirim ulang sekali.
-      await ensureWaWebJsReady(10000);
+      await ensureWaWebJsReady(session, 10000);
       await sendOneMessage(client, target, media, personalized);
       return;
     }
 
     if (media && isMediaSenderError(e)) {
       // Fallback kalau WhatsApp Web gagal membuat pesan gambar inline.
-      // Gambar tetap dikirim sebagai lampiran, hanya sebagai document/file.
       await installMediaSafePatch(client);
       await sendOneMessage(client, target, media, personalized, { sendMediaAsDocument: true });
       return;
@@ -416,140 +415,113 @@ async function sendOneMessageWithRetry(client, target, media, personalized) {
   }
 }
 
-function clearReconnectTimer() {
-  if (waReconnectTimer) {
-    clearTimeout(waReconnectTimer);
-    waReconnectTimer = null;
-  }
+function clearReconnectTimer(session) {
+  if (session.reconnectTimer) { clearTimeout(session.reconnectTimer); session.reconnectTimer = null; }
 }
 
-// Bersihkan sesi lokal yang kedaluwarsa supaya inisialisasi ulang menghasilkan QR baru
-// (bukan mencoba memulihkan sesi yang sudah dilepas dari perangkat -> loop).
-function clearStaleAuth() {
-  const sessionPath = path.join(WA_AUTH_PATH, 'session-bulk');
+function clearStaleAuth(session) {
+  const sessionPath = path.join(session.authPath, 'session-' + session.clientId);
   try { fs.rmSync(sessionPath, { recursive: true, force: true }); } catch (e) {}
 }
 
-function scheduleReconnect() {
-  if (waManualStop || !waAutoReconnect) return;                 // putus manual / auto mati
-  if (waReconnectTimer) return;                                 // sudah dijadwalkan
-  if (waReconnectAttempts >= WA_RECONNECT_MAX_ATTEMPTS) {
-    console.warn('[WA] auto-reconnect dihentikan setelah', waReconnectAttempts, 'percobaan. Klik Hubungkan untuk coba lagi.');
+function scheduleReconnect(session) {
+  if (session.manualStop || !session.autoReconnect) return;
+  if (session.reconnectTimer) return;
+  if (session.reconnectAttempts >= WA_RECONNECT_MAX_ATTEMPTS) {
+    console.warn('[WA] auto-reconnect dihentikan', session.key, 'setelah', session.reconnectAttempts, 'percobaan.');
     return;
   }
-  waReconnectAttempts++;
-  const wait = Math.min(2000 * waReconnectAttempts, 15000);     // backoff, cap 15s
-  console.log(`[WA] koneksi terputus tak sengaja -> auto mengulangi dari scan QR dalam ${wait}ms (percobaan ${waReconnectAttempts})`);
-  waReconnectTimer = setTimeout(() => {
-    waReconnectTimer = null;
-    if (waManualStop) return;
-    if (waClient) return;                                       // sudah tersambung kembali
-    try {
-      initWhatsApp();
-    } catch (e) {
-      console.error('[WA] auto-reconnect init error', e);
-      scheduleReconnect();
-    }
+  session.reconnectAttempts++;
+  const wait = Math.min(2000 * session.reconnectAttempts, 15000);
+  console.log(`[WA ${session.key}] reconnect scan QR dalam ${wait}ms`);
+  session.reconnectTimer = setTimeout(() => {
+    session.reconnectTimer = null;
+    if (session.manualStop || session.client) return;
+    try { initWhatsApp(session); }
+    catch (e) { console.error('[WA] auto-reconnect init error', e); scheduleReconnect(session); }
   }, wait);
 }
 
-async function restartFromQr(client) {
-  // putus tak sengaja: hancurkan klien lama, bersihkan sesi, mulai ulang dari scan QR
-  if (waClient === client) waClient = null;
+async function restartFromQr(session, client) {
+  if (session.client === client) session.client = null;
   try { await client.destroy(); } catch (e) {}
-  clearStaleAuth();
-  scheduleReconnect();
+  clearStaleAuth(session);
+  scheduleReconnect(session);
 }
 
-function initWhatsApp() {
-  if (waClient) return;
-  clearReconnectTimer();
-  waManualStop = false;
-  waStatus = 'initializing';
-  waQrDataUrl = null;
-  waLastError = null;
+function initWhatsApp(session) {
+  if (session.client) return;
+  clearReconnectTimer(session);
+  session.manualStop = false;
+  session.status = 'initializing';
+  session.qrDataUrl = null;
+  session.lastError = null;
 
   const client = new Client({
-    authStrategy: new LocalAuth({ clientId: 'bulk', dataPath: WA_AUTH_PATH }),
+    authStrategy: new LocalAuth({ clientId: session.clientId, dataPath: session.authPath }),
     puppeteer: {
       executablePath: CHROME_PATH,
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
     }
   });
-  waClient = client;
+  session.client = client;
 
   client.on('qr', async (qr) => {
-    waStatus = 'qr';
-    waReconnectAttempts = 0;                                    // QR tampil: proses scan QR dimulai ulang
-    try { waQrDataUrl = await qrcode.toDataURL(qr); waLastError = null; }
-    catch (e) { waQrDataUrl = null; waLastError = 'Gagal render QR: ' + ((e && e.message) || e); }
-    console.log('[WA] QR received');
+    session.status = 'qr';
+    session.reconnectAttempts = 0;
+    try { session.qrDataUrl = await qrcode.toDataURL(qr); session.lastError = null; }
+    catch (e) { session.qrDataUrl = null; session.lastError = 'Gagal render QR: ' + ((e && e.message) || e); }
+    console.log(`[WA ${session.key}] QR received`);
   });
-  client.on('authenticated', () => { waStatus = 'authenticated'; console.log('[WA] authenticated'); });
+  client.on('authenticated', () => { session.status = 'authenticated'; console.log(`[WA ${session.key}] authenticated`); });
   client.on('ready', () => {
-    waStatus = 'ready';
-    waInfo = client.info;
-    waReconnectAttempts = 0;
-    waLastError = null;
-    clearReconnectTimer();
-    console.log('[WA] ready', waInfo && waInfo.wid && waInfo.wid.user);
+    session.status = 'ready';
+    session.info = client.info;
+    session.reconnectAttempts = 0;
+    session.lastError = null;
+    clearReconnectTimer(session);
+    console.log(`[WA ${session.key}] ready`, session.info && session.info.wid && session.info.wid.user);
   });
   client.on('auth_failure', async (m) => {
-    waStatus = 'auth_failure';
-    waLastError = String(m || 'auth_failure');
-    console.log('[WA] auth_failure', m);
-    if (waManualStop || !waAutoReconnect) return;
-    if (waDisconnectHandling) return;
-    waDisconnectHandling = true;
+    session.status = 'auth_failure';
+    session.lastError = String(m || 'auth_failure');
+    console.log(`[WA ${session.key}] auth_failure`, m);
+    if (session.manualStop || !session.autoReconnect || session.disconnectHandling) return;
+    session.disconnectHandling = true;
     try {
-      if (waClient === client) waClient = null;
+      if (session.client === client) session.client = null;
       try { await client.destroy(); } catch (e) {}
-      clearStaleAuth();
-      scheduleReconnect();
-    } finally {
-      waDisconnectHandling = false;
-    }
+      clearStaleAuth(session);
+      scheduleReconnect(session);
+    } finally { session.disconnectHandling = false; }
   });
   client.on('disconnected', async (reason) => {
-    // putus manual dari aplikasi: jangan auto-restart QR
-    if (waManualStop) {
-      waStatus = 'disconnected';
-      waLastDisconnect = reason;
-      waInfo = null;
-      if (waClient === client) waClient = null;
-      console.log('[WA] disconnected (manual)', reason);
+    if (session.manualStop) {
+      session.status = 'disconnected'; session.lastDisconnect = reason; session.info = null;
+      if (session.client === client) session.client = null;
       return;
     }
-    if (waDisconnectHandling) return;                           // hindari double-handling (mis. dari destroy)
-    waDisconnectHandling = true;
+    if (session.disconnectHandling) return;
+    session.disconnectHandling = true;
     try {
-      waStatus = 'disconnected';
-      waLastDisconnect = reason;
-      waInfo = null;
-      waQrDataUrl = null;
-      console.log('[WA] disconnected (tak sengaja)', reason, '-> auto restart scan QR');
-      await restartFromQr(client);                              // deteksi + auto ulangi dari scan QR
-    } finally {
-      waDisconnectHandling = false;
-    }
+      session.status = 'disconnected'; session.lastDisconnect = reason; session.info = null; session.qrDataUrl = null;
+      await restartFromQr(session, client);
+    } finally { session.disconnectHandling = false; }
   });
 
   client.initialize().catch(async (e) => {
-    waStatus = 'disconnected';
-    waLastError = String((e && e.message) || e || 'init error');   // tampilkan di frontend + /api/status
-    console.error('[WA] init error', e);
-    if (waClient === client) waClient = null;
-    if (waManualStop || !waAutoReconnect) return;
-    if (waDisconnectHandling) return;
-    waDisconnectHandling = true;
+    session.status = 'disconnected';
+    session.lastError = String((e && e.message) || e || 'init error');
+    console.error(`[WA ${session.key}] init error`, e);
+    if (session.client === client) session.client = null;
+    if (session.manualStop || !session.autoReconnect || session.disconnectHandling) return;
+    session.disconnectHandling = true;
     try {
       try { await client.destroy(); } catch (err) {}
-      clearStaleAuth();
-      scheduleReconnect();
-    } finally {
-      waDisconnectHandling = false;
-    }
+      clearStaleAuth(session);
+      scheduleReconnect(session);
+    } finally { session.disconnectHandling = false; }
   });
 }
 
@@ -1529,14 +1501,14 @@ function assemblePdf(pageStreams) {
 
 // ---------- API ----------
 // GET foto profil akun WhatsApp terhubung. `GET_fotoprofil` (alias /api/profile-photo).
-async function getProfilePhotoUrl() {
-  if (!waClient || !waInfo) return null;
+async function getProfilePhotoUrl(session) {
+  if (!session || !session.client || !session.info) return null;
   try {
-    const wid = waInfo.wid || {};
+    const wid = session.info.wid || {};
     const chatId = wid._serialized || (wid.user && wid.server ? `${wid.user}@${wid.server}` : (wid.user ? `${wid.user}@c.us` : null));
     if (!chatId) return null;
-    if (typeof waClient.getProfilePicUrl === 'function') {
-      const url = await waClient.getProfilePicUrl(chatId);
+    if (typeof session.client.getProfilePicUrl === 'function') {
+      const url = await session.client.getProfilePicUrl(chatId);
       return url || null;
     }
   } catch (e) {}
@@ -1544,87 +1516,65 @@ async function getProfilePhotoUrl() {
 }
 
 app.get('/api/status', async (req, res) => {
+  const session = reqWaSession(req);
   let photo = null;
-  if (isWaUsable()) { try { photo = await getProfilePhotoUrl(); } catch (e) {} }
+  if (isWaUsable(session)) { try { photo = await getProfilePhotoUrl(session); } catch (e) {} }
   res.json({
-    status: waStatus,
-    canSend: isWaUsable(),
-    qr: waQrDataUrl,
-    info: waInfo ? {
-      user: waInfo.wid && waInfo.wid.user,
-      name: waInfo.pushname || waInfo.name || null,
+    status: session.status,
+    canSend: isWaUsable(session),
+    qr: session.qrDataUrl,
+    info: session.info ? {
+      user: session.info.wid && session.info.wid.user,
+      name: session.info.pushname || session.info.name || null,
       photo, profilePhoto: photo, profilePicUrl: photo
     } : null,
     photo, profilePhoto: photo,
-    lastDisconnect: waLastDisconnect,
-    lastError: waLastError,          // diagnosa kenapa QR tidak muncul
-    reconnectAttempts: waReconnectAttempts
+    lastDisconnect: session.lastDisconnect,
+    lastError: session.lastError,
+    reconnectAttempts: session.reconnectAttempts
   });
 });
 
-// GET_fotoprofil
 app.get('/api/fotoprofil', async (req, res) => {
-  try {
-    const url = await getProfilePhotoUrl();
-    res.json({ ok: true, url, photo: url, profilePhoto: url });
-  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+  try { const url = await getProfilePhotoUrl(reqWaSession(req)); res.json({ ok: true, url, photo: url, profilePhoto: url }); }
+  catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 app.get('/api/profile-photo', async (req, res) => {
-  try { const url = await getProfilePhotoUrl(); res.json({ ok: true, url, photo: url, profilePhoto: url }); }
+  try { const url = await getProfilePhotoUrl(reqWaSession(req)); res.json({ ok: true, url, photo: url, profilePhoto: url }); }
   catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 
 app.post('/api/connect', (req, res) => {
-  if (waStatus === 'ready' || waStatus === 'qr' || waStatus === 'initializing' || waStatus === 'authenticated') {
-    return res.json({ ok: true, status: waStatus });
-  }
-  waManualStop = false;        // izinkan auto-reconnect lagi
-  clearReconnectTimer();
-  waReconnectAttempts = 0;     // tombol Hubungkan: coba QR dari awal
-  waLastError = null;
-  initWhatsApp();
-  res.json({ ok: true, status: waStatus });
+  const session = reqWaSession(req);
+  if (['ready', 'qr', 'initializing', 'authenticated'].includes(session.status)) return res.json({ ok: true, status: session.status });
+  session.manualStop = false;
+  clearReconnectTimer(session);
+  session.reconnectAttempts = 0;
+  session.lastError = null;
+  initWhatsApp(session);
+  res.json({ ok: true, status: session.status });
 });
 
 app.post('/api/disconnect', async (req, res) => {
   try {
-    // putus MANUAL dari aplikasi: jangan auto-restart scan QR
-    waManualStop = true;
-    clearReconnectTimer();
-    const client = waClient;
-    waClient = null;
-    waStatus = 'disconnected';
-    waQrDataUrl = null;
-    waInfo = null;
-    if (client) {
-      try { await client.destroy(); } catch (e) {}
-    }
+    const session = reqWaSession(req);
+    session.manualStop = true; clearReconnectTimer(session);
+    const client = session.client; session.client = null; session.status = 'disconnected'; session.qrDataUrl = null; session.info = null;
+    if (client) { try { await client.destroy(); } catch (e) {} }
     res.json({ ok: true });
-  } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
-  }
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 app.post('/api/logout', async (req, res) => {
   try {
-    // logout MANUAL: jangan auto-restart scan QR
-    waManualStop = true;
-    clearReconnectTimer();
-    const client = waClient;
-    waClient = null;
-    waStatus = 'disconnected';
-    waQrDataUrl = null;
-    if (client) {
-      try { await client.logout(); } catch (e) {}
-      try { await client.destroy(); } catch (e) {}
-    }
-    // remove auth folder
-    const authPath = WA_AUTH_PATH;
-    try { fs.rmSync(authPath, { recursive: true, force: true }); } catch (e) {}
+    const session = reqWaSession(req);
+    session.manualStop = true; clearReconnectTimer(session);
+    const client = session.client; session.client = null; session.status = 'disconnected'; session.qrDataUrl = null; session.info = null;
+    if (client) { try { await client.logout(); } catch (e) {} try { await client.destroy(); } catch (e) {} }
+    // remove only THIS user's auth folder
+    try { fs.rmSync(session.authPath, { recursive: true, force: true }); } catch (e) {}
     res.json({ ok: true });
-  } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
-  }
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
@@ -1677,19 +1627,19 @@ app.post('/api/sheet/fetch', async (req, res) => {
 });
 
 app.post('/api/send', async (req, res) => {
-  if (!isWaUsable()) {
+  const session = reqWaSession(req);
+  const client = session.client;
+  if (!isWaUsable(session)) {
     return res.status(400).json({ ok: false, error: 'WhatsApp belum terhubung. Hubungkan dan scan QR terlebih dahulu.' });
   }
   // Beri kesempatan untuk mencapai 'ready'; kalau event ready tidak muncul,
   // pastikan komponen pengiriman di halaman WhatsApp Web sudah di-inject.
   // Kalau tetap di 'authenticated', tidak kita blokir hanya karena nama statusnya.
-  const waReadyInternal = await ensureWaWebJsReady(30000);
-  if (!isWaUsable()) {
+  const waReadyInternal = await ensureWaWebJsReady(session, 30000);
+  if (!isWaUsable(session)) {
     return res.status(400).json({ ok: false, error: 'WhatsApp terputus sebelum pengiriman dimulai.' });
   }
-  if (!waReadyInternal) {
-    console.warn('[WA] internal readiness check belum penuh, tetap mencoba kirim pada status', waStatus);
-  }
+  if (!waReadyInternal) console.warn('[WA] readiness belum penuh, tetap mencoba kirim pada status', session.status);
 
   const { numbers, message, messageHeader, messageLink, delayMin = 5, delayMax = 15, countryCode, image, imageName, nameColumn, numberColumn, recipientColumns } = req.body || {};
   if (!Array.isArray(numbers) || numbers.length === 0) {
@@ -1783,7 +1733,6 @@ app.post('/api/send', async (req, res) => {
   jobs.set(jobId, job);
 
   const media = imageData ? new MessageMedia(imageData.mimetype, imageData.data, imageData.filename) : null;
-  const client = waClient;
 
   // run async
   (async () => {
@@ -1808,7 +1757,7 @@ app.post('/api/send', async (req, res) => {
           const target = numberId._serialized || ((numberId.user || item.number) + '@' + (numberId.server || 'c.us'));
 
           job.process = `Mengirim pesan (${i + 1}/${list.length}) ke ${item.number}`;
-          await sendOneMessageWithRetry(client, target, media, personalized);
+          await sendOneMessageWithRetry(session, target, media, personalized);
 
           job.sent++;
           job.process = `Terkirim (${i + 1}/${list.length}) ${item.number}`;
@@ -1955,7 +1904,8 @@ app.get('/api/readme.pdf', async (req, res) => {
         pre strong { font-weight:700; }
       </style></head><body><pre>${rendered}</pre></body></html>`;
 
-    if (waClient && waClient.pupBrowser) { browser = waClient.pupBrowser; owned = false; }
+    const session = reqWaSession(req);
+    if (session.client && session.client.pupBrowser) { browser = session.client.pupBrowser; owned = false; }
     else {
       browser = await Puppeteer.launch({
         executablePath: CHROME_PATH,
@@ -1982,12 +1932,13 @@ app.get('/api/readme.pdf', async (req, res) => {
 // Debug read-only last message untuk memverifikasi apakah media benar-benar tersimpan di chat.
 app.get('/api/debug/last-message', async (req, res) => {
   try {
-    if (!waClient) return res.status(400).json({ ok: false, error: 'waClient tidak tersedia' });
+    const session = reqWaSession(req);
+    if (!session.client) return res.status(400).json({ ok: false, error: 'waClient tidak tersedia' });
     const number = String(req.query.number || '').replace(/[^\d]/g, '');
     if (!number) return res.status(400).json({ ok: false, error: 'number query wajib diisi' });
 
     const chatId = number + '@c.us';
-    const picked = await waClient.pupPage.evaluate((id) => {
+    const picked = await session.client.pupPage.evaluate((id) => {
       const store = window.Store || {};
       const number = id.replace(/[^\d]/g, '');
       const wid = store.WidFactory.createWid(id);
@@ -2020,8 +1971,9 @@ app.get('/api/debug/last-message', async (req, res) => {
 // Debug read-only internals untuk mendiagnosis kompatibilitas WhatsApp Web.
 app.get('/api/debug/wa-internals', async (req, res) => {
   try {
-    if (!waClient || !waClient.pupPage) return res.status(400).json({ ok: false, error: 'waClient/pupPage tidak tersedia' });
-    const data = await waClient.pupPage.evaluate(() => {
+    const session = reqWaSession(req);
+    if (!session.client || !session.client.pupPage) return res.status(400).json({ ok: false, error: 'waClient/pupPage tidak tersedia' });
+    const data = await session.client.pupPage.evaluate(() => {
       const Store = window.Store || {};
       const Msg = Store.Msg || {};
       const SendMessage = Store.SendMessage || {};
@@ -2084,6 +2036,5 @@ app.get('/api/debug/wa-internals', async (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Whatsapp Bulk Messages System running at http://localhost:${PORT}`);
-  // auto-init WhatsApp so an existing session reconnects and QR shows up
-  setTimeout(() => { try { initWhatsApp(); } catch (e) { console.error(e); } }, 1000);
+  // per-user WhatsApp: sesi dibuat saat user login menekan Hubungkan; tidak ada global auto-init session-bulk.
 });

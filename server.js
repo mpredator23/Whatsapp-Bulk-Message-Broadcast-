@@ -114,9 +114,8 @@ async function pageHasSendSupport(session) {
   if (!session || !session.client || !session.client.pupPage) return false;
   try {
     return await withTimeout(session.client.pupPage.evaluate(() => {
+      // whatsapp-web.js >= 1.3x tidak lagi mengekspos window.Store; cukup periksa window.WWebJS hasil inject
       return typeof window !== 'undefined'
-        && typeof window.Store !== 'undefined'
-        && typeof window.Store.WidFactory !== 'undefined'
         && typeof window.WWebJS !== 'undefined'
         && typeof window.WWebJS.getChat === 'function'
         && typeof window.WWebJS.sendMessage === 'function';
@@ -128,8 +127,8 @@ async function storeIsReady(session) {
   if (!session || !session.client || !session.client.pupPage) return false;
   try {
     return await withTimeout(session.client.pupPage.evaluate(() => {
-      return typeof window !== 'undefined' && typeof window.Store !== 'undefined' && typeof window.Store.WidFactory !== 'undefined';
-    }), 8000, 'Cek Store WhatsApp Web');
+      return typeof window !== 'undefined' && (typeof window.require === 'function' || typeof window.Store !== 'undefined');
+    }), 8000, 'Cek modul WhatsApp Web');
   } catch (e) { return false; }
 }
 
@@ -1823,13 +1822,21 @@ app.post('/api/send', async (req, res) => {
         try {
           // check registration first so "nomor tidak terdaftar" has a clear reason
           job.process = `Memeriksa nomor (${i + 1}/${list.length}) ${item.number}`;
-          const numberId = await withTimeout(client.getNumberId(item.number), 60000, 'Cek nomor');
-          if (!numberId) {
+          // Cek ke server WhatsApp kadang menggantung; coba 2x @20 dtk, lalu kirim langsung ke nomor
+          // (kalau nomor memang tidak terdaftar, pengiriman sendiri akan gagal dengan alasan per penerima).
+          let numberId; let lookupFailed = false;
+          for (let attempt = 1; attempt <= 2; attempt++) {
+            try { numberId = await withTimeout(client.getNumberId(item.number), 20000, 'Cek nomor'); lookupFailed = false; break; }
+            catch (le) { lookupFailed = true; console.warn(`[WA] cek nomor ${item.number} gagal (percobaan ${attempt}): ${le.message}`); }
+          }
+          if (!lookupFailed && !numberId) {
             const err = new Error('Nomor tidak terdaftar di WhatsApp');
             err.reason = 'Nomor tidak terdaftar di WhatsApp';
             throw err;
           }
-          const target = numberId._serialized || ((numberId.user || item.number) + '@' + (numberId.server || 'c.us'));
+          const target = lookupFailed
+            ? String(item.number).replace(/\D/g, '') + '@c.us'
+            : (numberId._serialized || ((numberId.user || item.number) + '@' + (numberId.server || 'c.us')));
 
           job.process = `Mengirim pesan (${i + 1}/${list.length}) ke ${item.number}`;
           await withTimeout(sendOneMessageWithRetry(session, target, media, personalized), 120000, 'Kirim pesan');

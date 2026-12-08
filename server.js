@@ -1802,14 +1802,16 @@ app.post('/api/send', async (req, res) => {
   job.process = 'Menyiapkan WhatsApp Web...';
   (async () => {
     try {
-      const ready = await ensureWaWebJsReady(session, 45000);
-      if (!ready || !isWaUsable(session) || session.client !== client) {
-        const err = new Error(isWaUsable(session) && session.client === client
-          ? 'WhatsApp masih menyiapkan sesi (belum ready). Tunggu sebentar lalu coba kirim lagi.'
-          : 'WhatsApp terputus sebelum pengiriman dimulai.');
+      // Tunggu komponen kirim siap, tapi jangan membatalkan job hanya karena pengecekan ini gagal:
+      // event 'ready' dari WhatsApp sudah berarti sesi hidup. Kirim tetap dicoba (tiap panggilan punya batas waktu
+      // dan sendOneMessageWithRetry meng-inject ulang bila perlu), seperti perilaku sebelum #6.
+      const ready = await ensureWaWebJsReady(session, session.status === 'ready' ? 10000 : 45000);
+      if (!isWaUsable(session) || session.client !== client) {
+        const err = new Error('WhatsApp terputus sebelum pengiriman dimulai.');
         err.notReady = true;
         throw err;
       }
+      if (!ready) console.warn('[WA] readiness belum penuh, tetap mencoba kirim pada status', session.status);
       for (let i = 0; i < list.length; i++) {
         if (job.stopRequested) { job.status = 'stopped'; job.process = 'Dihentikan.'; break; }
         const item = list[i];

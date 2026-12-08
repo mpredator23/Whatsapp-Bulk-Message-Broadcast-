@@ -1689,6 +1689,47 @@ app.post('/api/send', async (req, res) => {
   if (!isWaUsable(session)) {
     return res.status(400).json({ ok: false, error: 'WhatsApp belum terhubung. Hubungkan dan scan QR terlebih dahulu.' });
   }
+  const { numbers, message, messageHeader, messageLink, delayMin = 5, delayMax = 15, countryCode, image, imageName, nameColumn, numberColumn, recipientColumns } = req.body || {};
+  if (!Array.isArray(numbers) || numbers.length === 0) {
+    return res.status(400).json({ ok: false, error: 'Daftar nomor kosong.' });
+  }
+
+  const textMessage = message === null || message === undefined ? '' : String(message);
+  const rawLink = messageLink === null || messageLink === undefined ? '' : String(messageLink).trim();
+
+  // Judul kolom nama & nomor pada tabel (dari Google Sheet atau dikirim langsung).
+  const nameColumnTitle = (nameColumn === null || nameColumn === undefined) ? null : (String(nameColumn).trim() || null);
+  const numberColumnTitle = (numberColumn === null || numberColumn === undefined) ? null : (String(numberColumn).trim() || null);
+
+  // normalize numbers list (accept array of strings or objects).
+  // Pertahankan isi semua kolom penerima (Nama, Nomor, Invoice, Tagihan, Tempo Pembayaran, ...)
+  // supaya kode pemanggilan pada pesan bisa mengambilnya sesuai judul kolom pada tabel penerima.
+  const hasLinkCode = extractPlaceholders(textMessage).some(k => normalizeKey(k) === 'link');
+  const linkToInsert = hasLinkCode && rawLink ? makeShortUrl(rawLink, appBaseUrl(req)) : rawLink;
+
+  const recColumns = Array.isArray(recipientColumns) ? recipientColumns : [];
+  const list = numbers.map(n => {
+    if (typeof n === 'string') return { number: normalizeNumber(n, countryCode) || n, name: '', invoice: '', tagihan: '', tempoPembayaran: '' };
+    const base = (n && typeof n === 'object') ? { ...n } : {};
+    return {
+      ...base,
+      number: normalizeNumber(n.number || n, countryCode) || (n.number || n),
+      name: n.name || '',
+      invoice: n.invoice || '',
+      tagihan: n.tagihan || '',
+      tempoPembayaran: n.tempoPembayaran || '',
+      _columns: recColumns
+    };
+  }).filter(x => x.number);
+  if (list.length === 0) {
+    return res.status(400).json({ ok: false, error: 'Tidak ada nomor valid untuk dikirim.' });
+  }
+
+  // Ketentuan personalisasi pada field pengisian pesan:
+  // Semua kode pemanggilan menyesuaikan dengan JUDUL KOLOM pada tabel penerima (frontend).
+  // Kolom dasar: {Nama}, {Nomor Telpon} (kompatibel {nomor}/{number} & judul kolom sumber).
+  // Kolom opsional yang tampil: {Invoice}, {Tagihan}, {Tempo Pembayaran}.
+  // Kode yang tidak dikenali ditolak agar tidak ada pesan terkirim dengan kode mentah.
   const knownKeys = buildKnownKeys(nameColumnTitle, numberColumnTitle, list);
   for (const c of recColumns) { if (c && (c.label || c.key)) knownKeys.set(normalizeKey(c.label || c.key), c.label || c.key); if (c && c.key) knownKeys.set(normalizeKey(c.key), c.label || c.key); }
   const unknownCodes = findUnknownPlaceholders(textMessage, knownKeys);

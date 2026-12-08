@@ -1539,10 +1539,26 @@ async function getProfilePhotoUrl(session) {
   return null;
 }
 
-app.get('/api/status', async (req, res) => {
+// Foto profil: dari cache; pengambilan ke Chromium jalan di latar belakang (maks 5 dtk, satu per sesi)
+// supaya polling /api/status tidak ikut menggantung saat Chromium sibuk atau kehabisan RAM.
+const PHOTO_TTL_MS = 10 * 60 * 1000;
+function cachedProfilePhoto(session) {
+  const c = session.photoCache;
+  const fresh = c && c.wid === (session.info && session.info.wid && session.info.wid._serialized) && Date.now() - c.at < PHOTO_TTL_MS;
+  if (!fresh && !session.photoFetching && session.client && session.info) {
+    session.photoFetching = true;
+    const wid = session.info.wid && session.info.wid._serialized;
+    withTimeout(getProfilePhotoUrl(session), 5000, 'Foto profil')
+      .then((url) => { session.photoCache = { wid, url: url || null, at: Date.now() }; })
+      .catch(() => { session.photoCache = { wid, url: (c && c.url) || null, at: Date.now() - PHOTO_TTL_MS + 30000 }; })
+      .finally(() => { session.photoFetching = false; });
+  }
+  return c ? c.url : null;
+}
+
+app.get('/api/status', (req, res) => {
   const session = reqWaSession(req);
-  let photo = null;
-  if (isWaUsable(session)) { try { photo = await getProfilePhotoUrl(session); } catch (e) {} }
+  const photo = isWaUsable(session) ? cachedProfilePhoto(session) : null;
   res.json({
     status: session.status,
     canSend: isWaUsable(session),

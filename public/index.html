@@ -311,6 +311,7 @@
       <!-- kanan: status + tombol fungsi vertikal -->
       <div class="wa-controls">
         <div class="wa-error" id="waError" role="alert"></div>
+        <div id="draftNotice" role="status" style="display:none;font-size:13px;color:#0a7a4b;margin-top:6px"></div>
         <span class="status-pill" id="statusPill">disconnected</span>
         <div class="wa-buttons-vertical">
           <button class="primary" id="btnConnect">Hubungkan</button>
@@ -551,6 +552,7 @@ async function checkAuthenticated() {
     const r = await _fetch(API_BASE + '/api/auth/me', { headers: { Authorization: 'Bearer ' + getToken() } });
     if (!r.ok) { localStorage.removeItem(TOKEN_KEY); showLogin('Sesi berakhir, silakan login.'); return; }
     revealApp();
+    loadDraft();
   } catch (e) { showLogin('Gagal koneksi API backend.'); }
 }
 checkAuthenticated();
@@ -573,7 +575,78 @@ function escapeHtml(value) {
 function syncRecipients() {
   recipients = [...sheetRecipients, ...manualRecipients];
   renderRecipients();
+  scheduleDraftSave();
 }
+
+// ---------- Draft: daftar penerima + isi pesan tersimpan di server per akun ----------
+// Dipulihkan otomatis saat nomor WhatsApp yang sama tersambung lagi (mis. setelah diputus karena idle).
+const DRAFT_FIELDS = ['messageHeader', 'message', 'messageLink', 'delayMin', 'delayMax', 'rangeFrom', 'rangeTo'];
+let pendingDraft = null;     // draft dari server yang belum dipulihkan
+let draftLoaded = false;     // autosave baru aktif setelah draft server dibaca (agar form kosong tidak menimpa draft)
+let draftTimer = null;
+let applyingDraft = false;
+function collectDraft() {
+  const d = { sheetRecipients, manualRecipients, recVisibleColumns, recColumnLabels, nameColumn, numberColumn };
+  for (const id of DRAFT_FIELDS) if ($(id)) d[id] = $(id).value;
+  return d;   // lampiran gambar tidak disimpan
+}
+function formIsEmpty() {
+  return recipients.length === 0 && !($('message') && $('message').value.trim()) && !($('messageHeader') && $('messageHeader').value.trim());
+}
+function scheduleDraftSave() {
+  if (!draftLoaded || applyingDraft) return;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(async () => {
+    try { await fetch(API_BASE + '/api/draft', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: collectDraft() }) }); } catch (e) {}
+  }, 1500);
+}
+async function loadDraft() {
+  try {
+    const r = await fetch(API_BASE + '/api/draft');
+    const d = await r.json();
+    if (d && d.ok && d.draft) pendingDraft = d.draft;
+  } catch (e) {}
+  draftLoaded = true;
+}
+function applyDraft(data) {
+  applyingDraft = true;
+  try {
+    sheetRecipients = Array.isArray(data.sheetRecipients) ? data.sheetRecipients : [];
+    manualRecipients = Array.isArray(data.manualRecipients) ? data.manualRecipients : [];
+    if (Array.isArray(data.recVisibleColumns) && data.recVisibleColumns.length) recVisibleColumns = data.recVisibleColumns;
+    if (data.recColumnLabels && typeof data.recColumnLabels === 'object') recColumnLabels = data.recColumnLabels;
+    nameColumn = data.nameColumn || null;
+    numberColumn = data.numberColumn || null;
+    for (const id of DRAFT_FIELDS) if ($(id) && data[id] !== undefined && data[id] !== null) $(id).value = data[id];
+    syncRecipients();
+    if (typeof updateNameColHint === 'function') updateNameColHint();
+  } finally { applyingDraft = false; }
+}
+function maybeRestoreDraft(d) {
+  if (!pendingDraft || !d || !d.info || !d.info.user) return;
+  const draft = pendingDraft;
+  pendingDraft = null;
+  if (draft.wid && String(draft.wid) !== String(d.info.user)) return;   // akun WhatsApp berbeda: jangan dipulihkan
+  if (!formIsEmpty()) return;                                          // user sudah mengisi sesuatu: jangan ditimpa
+  applyDraft(draft.data || {});
+  showConnectionError('');
+  const el = $('draftNotice');
+  if (el) { el.textContent = 'Data terakhir (daftar penerima & isi pesan) dipulihkan untuk nomor ' + d.info.user + '.'; el.style.display = 'block'; setTimeout(() => { el.style.display = 'none'; }, 12000); }
+}
+DRAFT_FIELDS.forEach(id => { const el = $(id); if (el) el.addEventListener('input', scheduleDraftSave); });
+
+// Sesi diputus karena idle -> sambung lagi otomatis begitu user berinteraksi dengan halaman (tanpa scan QR ulang).
+let lastWaStatus = '';
+let reconnecting = false;
+async function reconnectAfterIdle() {
+  if (lastWaStatus !== 'idle' || reconnecting) return;
+  reconnecting = true;
+  try {
+    const r = await api('/api/connect', { method: 'POST' });
+    if (r && r.ok === false) showConnectionError(r.error || 'Gagal menyambung ulang.');
+  } catch (e) {} finally { reconnecting = false; pollStatus(); }
+}
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, reconnectAfterIdle, { passive: true }));
 
 function setStatus(status) {
   const pill = $('statusPill');
@@ -599,12 +672,15 @@ async function api(path, opts) {
 async function pollStatus() {
   try {
     const d = await api('/api/status');
+    lastWaStatus = d.status;
     setStatus(d.status);
+    maybeRestoreDraft(d);
     if (d.qr) { $('qrImg').src = d.qr; }
     else { $('qrImg').src = ''; }   // QR baru akan muncul otomatis saat proses scan QR diulang
     updateProfile(d);
     // diagnosa kenapa QR tidak muncul
-    showConnectionError(d.lastError || d.error || '');
+    if (d.status === 'idle') showConnectionError('Koneksi WhatsApp diputus karena tidak aktif ' + (d.idleMinutes || 15) + ' menit. Data Anda tersimpan; klik di halaman atau tombol Hubungkan untuk menyambung lagi tanpa scan QR.');
+    else showConnectionError(d.lastError || d.error || '');
   } catch (e) {
     showConnectionError('Gagal koneksi API backend: ' + e.message);
   }
@@ -734,7 +810,8 @@ document.querySelectorAll('#sourceTabs .tab-btn').forEach(btn => {
 if ($('btnColumnApply')) $('btnColumnApply').onclick = applyPickedColumns;
 if ($('btnColumnCancel')) $('btnColumnCancel').onclick = closeColumnPicker;
 $('btnConnect').onclick = async () => {
-  await api('/api/connect', { method: 'POST' });
+  const r = await api('/api/connect', { method: 'POST' });
+  if (r && r.ok === false) showConnectionError(r.error || 'Gagal menghubungkan.');
   pollStatus();
 };
 $('btnDisconnect').onclick = async () => {

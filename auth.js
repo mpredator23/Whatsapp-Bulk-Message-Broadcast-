@@ -53,6 +53,12 @@ async function init() {
     password_hash TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS drafts (
+    username TEXT PRIMARY KEY,
+    wid TEXT,
+    data JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  )`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT`);
   try { await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS users_google_id_unique ON users(google_id) WHERE google_id IS NOT NULL`); } catch (e) {}
@@ -270,4 +276,4 @@ function tokenFrom(req) {
   return req.query && req.query.token;
 }
 
-module.exports = { init, install, requireAuth, requireWebAuth };
+module.exports = { init, install, requireAuth, requireWebAuth, pool: () => pool };

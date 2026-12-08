@@ -32,6 +32,14 @@ app.use((req, res, next) => {
 });
 app.use(express.static(PUBLIC_DIR, { index: false }));
 auth.install(app, express);   // /api/* wajib login (kecuali health & auth login)
+// Aktivitas user = request API nyata (bukan polling status/progres dari browser).
+app.use('/api', (req, res, next) => {
+  if (req.user && !idle.isPassiveRequest(req.method, req.path)) {
+    const s = waSessions.get(String(req.user));
+    if (s) s.lastActivity = Date.now();
+  }
+  next();
+});
 auth.init().catch(e => console.error('[AUTH] init gagal:', e.message));
 app.get('/login', (req, res) => res.redirect(302, '/login.html'));
 
@@ -50,6 +58,9 @@ const WA_AUTH_PATH = process.env.WA_AUTH_PATH
 
 // ---------- WhatsApp client state: per-user session ----------
 const waSessions = new Map();       // key user -> independent WhatsApp session
+const idle = require('./idle');
+const WA_IDLE_MS = Math.max(0.1, Number(process.env.WA_IDLE_MINUTES) || 15) * 60 * 1000;   // diputus setelah 15 menit tanpa aktivitas
+const WA_MAX_SESSIONS = Math.max(1, Number(process.env.WA_MAX_SESSIONS) || 3);           // batas Chromium bersamaan (hemat RAM)
 const WA_RECONNECT_MAX_ATTEMPTS = 10;
 
 function waSessionKey(userId) {
@@ -74,6 +85,9 @@ function makeWaSession(userId) {
     reconnectTimer: null,
     reconnectAttempts: 0,
     disconnectHandling: false,
+    lastActivity: Date.now(),   // dasar hitungan idle
+    lastWid: null,              // nomor WhatsApp terakhir yang terhubung (untuk pulihkan draft)
+    idleAt: null,
     clientId: 'wa_' + key,
     authPath: path.join(WA_AUTH_PATH, key)
   };
@@ -462,10 +476,13 @@ function initWhatsApp(session) {
     puppeteer: {
       executablePath: CHROME_PATH,
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage']
+      timeout: 90000,   // default 30 dtk terlalu pendek saat RAM/CPU sempit (TimeoutError WS endpoint)
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
+        '--disable-gpu', '--no-zygote', '--disable-extensions', '--disable-background-networking',
+        '--disable-default-apps', '--mute-audio', '--no-first-run']
     }
   });
-  session.client = client;
+  session.client = client;   // (lastActivity sengaja TIDAK direset di sini: auto-reconnect bukan aktivitas user)
 
   client.on('qr', async (qr) => {
     session.status = 'qr';
@@ -478,6 +495,8 @@ function initWhatsApp(session) {
   client.on('ready', () => {
     session.status = 'ready';
     session.info = client.info;
+    session.lastActivity = Date.now();   // baru terkoneksi: 15 menit tenggang
+    try { session.lastWid = (client.info && client.info.wid && client.info.wid.user) || session.lastWid; } catch (e) {}
     session.reconnectAttempts = 0;
     session.lastError = null;
     clearReconnectTimer(session);
@@ -497,8 +516,9 @@ function initWhatsApp(session) {
     } finally { session.disconnectHandling = false; }
   });
   client.on('disconnected', async (reason) => {
+    if (session.client !== client) return;   // event dari client lama (sudah diganti/diputus) diabaikan
     if (session.manualStop) {
-      session.status = 'disconnected'; session.lastDisconnect = reason; session.info = null;
+      session.status = session.status === 'idle' ? 'idle' : 'disconnected'; session.lastDisconnect = reason; session.info = null;
       if (session.client === client) session.client = null;
       return;
     }
@@ -1531,7 +1551,9 @@ app.get('/api/status', async (req, res) => {
     photo, profilePhoto: photo,
     lastDisconnect: session.lastDisconnect,
     lastError: session.lastError,
-    reconnectAttempts: session.reconnectAttempts
+    reconnectAttempts: session.reconnectAttempts,
+    idleMinutes: Math.round(WA_IDLE_MS / 60000),
+    lastWid: session.lastWid
   });
 });
 
@@ -1547,6 +1569,11 @@ app.get('/api/profile-photo', async (req, res) => {
 app.post('/api/connect', (req, res) => {
   const session = reqWaSession(req);
   if (['ready', 'qr', 'initializing', 'authenticated'].includes(session.status)) return res.json({ ok: true, status: session.status });
+  const holdsBrowser = !!(session.client || session.reconnectTimer);
+  if (!holdsBrowser && idle.countActive(waSessions) >= WA_MAX_SESSIONS) {
+    return res.status(503).json({ ok: false, error: `Server sedang penuh (${WA_MAX_SESSIONS} sesi WhatsApp aktif). Coba lagi beberapa menit lagi; sesi yang tidak aktif otomatis dilepas.` });
+  }
+  session.idleAt = null;
   session.manualStop = false;
   clearReconnectTimer(session);
   session.reconnectAttempts = 0;
@@ -1575,6 +1602,32 @@ app.post('/api/logout', async (req, res) => {
     try { fs.rmSync(session.authPath, { recursive: true, force: true }); } catch (e) {}
     res.json({ ok: true });
   } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+// ---------- Draft per user: daftar penerima + isi pesan terakhir (dipulihkan saat nomor WhatsApp yang sama tersambung lagi) ----------
+const MAX_DRAFT_BYTES = 8 * 1024 * 1024;
+app.get('/api/draft', async (req, res) => {
+  try {
+    const r = await auth.pool().query('SELECT wid, data, updated_at FROM drafts WHERE username = $1', [String(req.user)]);
+    if (!r.rows[0]) return res.json({ ok: true, draft: null });
+    res.json({ ok: true, draft: { wid: r.rows[0].wid, data: r.rows[0].data, updatedAt: r.rows[0].updated_at } });
+  } catch (e) { res.status(500).json({ ok: false, error: 'Gagal membaca draft.' }); }
+});
+app.put('/api/draft', async (req, res) => {
+  try {
+    const data = req.body && req.body.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return res.status(400).json({ ok: false, error: 'Draft tidak valid.' });
+    const json = JSON.stringify(data);
+    if (Buffer.byteLength(json) > MAX_DRAFT_BYTES) return res.status(413).json({ ok: false, error: 'Draft terlalu besar.' });
+    const session = waSessions.get(String(req.user));
+    let wid = null;
+    try { wid = (session && session.info && session.info.wid && session.info.wid.user) || (session && session.lastWid) || null; } catch (e) {}
+    await auth.pool().query(
+      `INSERT INTO drafts (username, wid, data, updated_at) VALUES ($1, $2, $3::jsonb, now())
+       ON CONFLICT (username) DO UPDATE SET data = EXCLUDED.data, updated_at = now(), wid = COALESCE(EXCLUDED.wid, drafts.wid)`,
+      [String(req.user), wid, json]);
+    res.json({ ok: true });
+  } catch (e) { console.error('[DRAFT] save error', e.message); res.status(500).json({ ok: false, error: 'Gagal menyimpan draft.' }); }
 });
 
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
@@ -1801,6 +1854,7 @@ app.post('/api/send', async (req, res) => {
       else if (job.status === 'stopped') job.process = `Dihentikan. Terkirim ${job.sent}/${job.total}, gagal ${job.failed}.`;
       job.endedAt = Date.now();
       job.current = null;
+      session.lastActivity = Date.now();   // hitungan idle 15 menit dimulai sejak job selesai
     }
   })();
 
@@ -2033,6 +2087,21 @@ app.get('/api/debug/wa-internals', async (req, res) => {
     res.status(500).json({ ok: false, error: e.message });
   }
 });
+
+// Putuskan sesi WhatsApp (tutup Chromium) yang idle. Folder sesi TIDAK dihapus, jadi tersambung lagi tanpa scan QR.
+async function idleDisconnect(session) {
+  console.log(`[WA ${session.key}] idle ${Math.round(WA_IDLE_MS / 60000)} menit -> sesi diputus`);
+  session.manualStop = true; clearReconnectTimer(session);
+  const client = session.client;
+  session.client = null; session.status = 'idle'; session.qrDataUrl = null; session.info = null;
+  session.lastDisconnect = 'idle'; session.idleAt = Date.now();
+  if (client) { try { await client.destroy(); } catch (e) {} }
+}
+setInterval(() => {
+  for (const s of idle.findIdleSessions({ sessions: waSessions, jobs, now: Date.now(), idleMs: WA_IDLE_MS })) {
+    idleDisconnect(s).catch(e => console.error('[WA] idleDisconnect error', e.message));
+  }
+}, 30 * 1000).unref();
 
 app.listen(PORT, () => {
   console.log(`Whatsapp Bulk Messages System running at http://localhost:${PORT}`);

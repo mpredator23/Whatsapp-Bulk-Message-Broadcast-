@@ -59,6 +59,7 @@ const WA_AUTH_PATH = process.env.WA_AUTH_PATH
 // ---------- WhatsApp client state: per-user session ----------
 const waSessions = new Map();       // key user -> independent WhatsApp session
 const idle = require('./idle');
+const { withTimeout, clearChromiumLocks } = require('./util');
 const WA_IDLE_MS = Math.max(0.1, Number(process.env.WA_IDLE_MINUTES) || 15) * 60 * 1000;   // diputus setelah 15 menit tanpa aktivitas
 const WA_MAX_SESSIONS = Math.max(1, Number(process.env.WA_MAX_SESSIONS) || 3);           // batas Chromium bersamaan (hemat RAM)
 const WA_RECONNECT_MAX_ATTEMPTS = 10;
@@ -112,23 +113,23 @@ function sleepMs(ms) { return new Promise((resolve) => setTimeout(resolve, ms));
 async function pageHasSendSupport(session) {
   if (!session || !session.client || !session.client.pupPage) return false;
   try {
-    return await session.client.pupPage.evaluate(() => {
+    return await withTimeout(session.client.pupPage.evaluate(() => {
       return typeof window !== 'undefined'
         && typeof window.Store !== 'undefined'
         && typeof window.Store.WidFactory !== 'undefined'
         && typeof window.WWebJS !== 'undefined'
         && typeof window.WWebJS.getChat === 'function'
         && typeof window.WWebJS.sendMessage === 'function';
-    });
+    }), 8000, 'Cek kesiapan WhatsApp Web');
   } catch (e) { return false; }
 }
 
 async function storeIsReady(session) {
   if (!session || !session.client || !session.client.pupPage) return false;
   try {
-    return await session.client.pupPage.evaluate(() => {
+    return await withTimeout(session.client.pupPage.evaluate(() => {
       return typeof window !== 'undefined' && typeof window.Store !== 'undefined' && typeof window.Store.WidFactory !== 'undefined';
-    });
+    }), 8000, 'Cek Store WhatsApp Web');
   } catch (e) { return false; }
 }
 
@@ -141,7 +142,7 @@ async function ensureWaWebJsReady(session, maxMs = 30000) {
       return true;
     }
     if (LoadUtils && await storeIsReady(session)) {
-      try { await session.client.pupPage.evaluate(LoadUtils); }
+      try { await withTimeout(session.client.pupPage.evaluate(LoadUtils), 15000, 'Inject LoadUtils'); }
       catch (e) { console.warn('[WA] gagal inject LoadUtils:', e.message); }
       await sleepMs(400);
       if (await pageHasSendSupport(session)) {
@@ -470,6 +471,9 @@ function initWhatsApp(session) {
   session.status = 'initializing';
   session.qrDataUrl = null;
   session.lastError = null;
+
+  // sisa kunci Chromium di volume (container sebelumnya mati mendadak) bikin 'browser is already running'
+  try { clearChromiumLocks(path.join(session.authPath, 'session-' + session.clientId)); } catch (e) {}
 
   const client = new Client({
     authStrategy: new LocalAuth({ clientId: session.clientId, dataPath: session.authPath }),
@@ -1685,56 +1689,6 @@ app.post('/api/send', async (req, res) => {
   if (!isWaUsable(session)) {
     return res.status(400).json({ ok: false, error: 'WhatsApp belum terhubung. Hubungkan dan scan QR terlebih dahulu.' });
   }
-  // Beri kesempatan untuk mencapai 'ready'; kalau event ready tidak muncul,
-  // pastikan komponen pengiriman di halaman WhatsApp Web sudah di-inject.
-  // Kalau tetap di 'authenticated', tidak kita blokir hanya karena nama statusnya.
-  const waReadyInternal = await ensureWaWebJsReady(session, 30000);
-  if (!isWaUsable(session)) {
-    return res.status(400).json({ ok: false, error: 'WhatsApp terputus sebelum pengiriman dimulai.' });
-  }
-  if (!waReadyInternal) console.warn('[WA] readiness belum penuh, tetap mencoba kirim pada status', session.status);
-
-  const { numbers, message, messageHeader, messageLink, delayMin = 5, delayMax = 15, countryCode, image, imageName, nameColumn, numberColumn, recipientColumns } = req.body || {};
-  if (!Array.isArray(numbers) || numbers.length === 0) {
-    return res.status(400).json({ ok: false, error: 'Daftar nomor kosong.' });
-  }
-
-  const textMessage = message === null || message === undefined ? '' : String(message);
-  const rawLink = messageLink === null || messageLink === undefined ? '' : String(messageLink).trim();
-
-  // Judul kolom nama & nomor pada tabel (dari Google Sheet atau dikirim langsung).
-  const nameColumnTitle = (nameColumn === null || nameColumn === undefined) ? null : (String(nameColumn).trim() || null);
-  const numberColumnTitle = (numberColumn === null || numberColumn === undefined) ? null : (String(numberColumn).trim() || null);
-
-  // normalize numbers list (accept array of strings or objects).
-  // Pertahankan isi semua kolom penerima (Nama, Nomor, Invoice, Tagihan, Tempo Pembayaran, ...)
-  // supaya kode pemanggilan pada pesan bisa mengambilnya sesuai judul kolom pada tabel penerima.
-  const hasLinkCode = extractPlaceholders(textMessage).some(k => normalizeKey(k) === 'link');
-  const linkToInsert = hasLinkCode && rawLink ? makeShortUrl(rawLink, appBaseUrl(req)) : rawLink;
-
-  const recColumns = Array.isArray(recipientColumns) ? recipientColumns : [];
-  const list = numbers.map(n => {
-    if (typeof n === 'string') return { number: normalizeNumber(n, countryCode) || n, name: '', invoice: '', tagihan: '', tempoPembayaran: '' };
-    const base = (n && typeof n === 'object') ? { ...n } : {};
-    return {
-      ...base,
-      number: normalizeNumber(n.number || n, countryCode) || (n.number || n),
-      name: n.name || '',
-      invoice: n.invoice || '',
-      tagihan: n.tagihan || '',
-      tempoPembayaran: n.tempoPembayaran || '',
-      _columns: recColumns
-    };
-  }).filter(x => x.number);
-  if (list.length === 0) {
-    return res.status(400).json({ ok: false, error: 'Tidak ada nomor valid untuk dikirim.' });
-  }
-
-  // Ketentuan personalisasi pada field pengisian pesan:
-  // Semua kode pemanggilan menyesuaikan dengan JUDUL KOLOM pada tabel penerima (frontend).
-  // Kolom dasar: {Nama}, {Nomor Telpon} (kompatibel {nomor}/{number} & judul kolom sumber).
-  // Kolom opsional yang tampil: {Invoice}, {Tagihan}, {Tempo Pembayaran}.
-  // Kode yang tidak dikenali ditolak agar tidak ada pesan terkirim dengan kode mentah.
   const knownKeys = buildKnownKeys(nameColumnTitle, numberColumnTitle, list);
   for (const c of recColumns) { if (c && (c.label || c.key)) knownKeys.set(normalizeKey(c.label || c.key), c.label || c.key); if (c && c.key) knownKeys.set(normalizeKey(c.key), c.label || c.key); }
   const unknownCodes = findUnknownPlaceholders(textMessage, knownKeys);
@@ -1787,9 +1741,18 @@ app.post('/api/send', async (req, res) => {
 
   const media = imageData ? new MessageMedia(imageData.mimetype, imageData.data, imageData.filename) : null;
 
-  // run async
+  // run async (request sudah dijawab; kesiapan WhatsApp Web dicek di sini supaya request tidak menggantung)
+  job.process = 'Menyiapkan WhatsApp Web...';
   (async () => {
     try {
+      const ready = await ensureWaWebJsReady(session, 45000);
+      if (!ready || !isWaUsable(session) || session.client !== client) {
+        const err = new Error(isWaUsable(session) && session.client === client
+          ? 'WhatsApp masih menyiapkan sesi (belum ready). Tunggu sebentar lalu coba kirim lagi.'
+          : 'WhatsApp terputus sebelum pengiriman dimulai.');
+        err.notReady = true;
+        throw err;
+      }
       for (let i = 0; i < list.length; i++) {
         if (job.stopRequested) { job.status = 'stopped'; job.process = 'Dihentikan.'; break; }
         const item = list[i];
@@ -1801,7 +1764,7 @@ app.post('/api/send', async (req, res) => {
         try {
           // check registration first so "nomor tidak terdaftar" has a clear reason
           job.process = `Memeriksa nomor (${i + 1}/${list.length}) ${item.number}`;
-          const numberId = await client.getNumberId(item.number);
+          const numberId = await withTimeout(client.getNumberId(item.number), 60000, 'Cek nomor');
           if (!numberId) {
             const err = new Error('Nomor tidak terdaftar di WhatsApp');
             err.reason = 'Nomor tidak terdaftar di WhatsApp';
@@ -1810,7 +1773,7 @@ app.post('/api/send', async (req, res) => {
           const target = numberId._serialized || ((numberId.user || item.number) + '@' + (numberId.server || 'c.us'));
 
           job.process = `Mengirim pesan (${i + 1}/${list.length}) ke ${item.number}`;
-          await sendOneMessageWithRetry(session, target, media, personalized);
+          await withTimeout(sendOneMessageWithRetry(session, target, media, personalized), 120000, 'Kirim pesan');
 
           job.sent++;
           job.process = `Terkirim (${i + 1}/${list.length}) ${item.number}`;

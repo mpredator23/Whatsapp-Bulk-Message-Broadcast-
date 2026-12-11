@@ -59,7 +59,7 @@ Pilih salah satu dari tiga tab pada kotak **Sumber Data**:
 2. **Isi Pesan & Variabel Otomatis:** Tulis isi pesan Anda. Gunakan tanda kurung kurawal `{JudulKolom}` (sesuai nama kolom di tabel penerima) untuk memanggil data masing-masing penerima secara otomatis.
    * *Contoh:* `Halo {Nama}, tagihan sebesar {Tagihan} jatuh tempo pada {Tempo Pembayaran}.`
    * *Catatan:* Pastikan nama variabel di dalam kurung sesuai dengan judul kolom yang ada agar tidak ditolak sistem. Jika isi sel pada penerima kosong, bagian tersebut akan dikosongkan pada pesan.
-3. **Lampirkan Gambar (Opsional):** Unggah satu file gambar (JPG, PNG, WEBP, atau GIF, maksimal 8 MB) yang akan dikirim bersama teks sebagai *caption*. Klik **Hapus gambar** untuk membatalkan lampiran.
+3. **Lampiran 1 + Lampiran 2 (Opsional):** Unggah satu atau dua file per penerima. Tiap lampiran bisa berupa gambar (JPG, PNG, WEBP, GIF) atau dokumen (PDF, TXT, CSV, DOC, DOCX, XLS, XLSX, PPT, PPTX), maksimal **8 MB per lampiran**. Jika ada dua lampiran, keduanya dikirim urut dan teks menjadi caption pada lampiran pertama. Klik **Hapus lampiran** untuk membatalkan masing-masing slot. Kedua lampiran + teks tetap satu kiriman per penerima untuk perhitungan kuota penerima.
 4. **Sisipkan Link (Opsional):** Masukkan alamat URL pada kotak *Link* dan tulis `{link}` di dalam isi pesan. Jika link terlalu panjang (lebih dari 200 karakter), sistem otomatis meringkasnya menjadi link pendek tanpa merusak tujuan aslinya.
 5. **Catatan Kaki (Footer) Otomatis:** Setiap pesan yang terkirim akan otomatis ditambahkan tulisan di bagian paling bawah:
    > *Ini adalah pesan otomatis, anda tidak perlu membalas pesan ini.*
@@ -67,6 +67,8 @@ Pilih salah satu dari tiga tab pada kotak **Sumber Data**:
 ### Langkah 5: Atur Jeda (Delay) & Rentang Pengiriman
 * **Range Penerima:** Tentukan urutan nomor yang akan dikirimi pesan melalui kolom **Dari** dan **Sampai** (pengaturan awal: urutan `1` sampai `200`).
 * **Delay Min/Max (Detik):** Atur rentang waktu jeda acak antar pengiriman pesan (pengaturan awal: `5` hingga `15` detik) untuk meminimalkan risiko pemblokiran akun WhatsApp.
+
+**Batas Kirim User Gratis:** maksimal **50 penerima per hari per akun gratis**. Batas ini menghitung jumlah penerima yang diterima sistem, bukan jumlah lampiran; satu penerima + 2 lampiran tetap dihitung sekali. Reset harian calendar day waktu **Asia/Jakarta**. Jika kuota tidak cukup, pengiriman ditolak + sisa kuota + waktu reset (tidak dipotong diam-diam); **Berhenti** tidak memulihkan kuota penerima yang sudah direservasi, kecuali ditentukan berbeda. Akun `paid`, `premium`, `pro`, `admin`, `unlimited`, `enterprise` atau user di `RATE_LIMIT_BYPASS_USERS` tidak dibatasi. Backend bisa set `FREE_DAILY_RECIPIENT_LIMIT`, `RATE_LIMIT_BYPASS_USERS`. 
 
 ### Langkah 6: Kirim Pesan & Unduh Laporan
 1. Klik tombol **Kirim ke Semua (1 Klik)** dan konfirmasi jumlah penerima pada jendela peringatan. Jika proses sedang berjalan, Anda dapat menekan tombol **Berhenti** kapan saja untuk menghentikan sisa pengiriman (pesan yang sudah terlanjur terkirim tetap tercatat).
@@ -107,7 +109,7 @@ Bagian ini ditujukan bagi pengembang atau administrator yang melakukan instalasi
 * **Skrip Tunnel Otomatis:** Skrip `scripts/tunnel-sync.js` menjalankan `cloudflared`, menangkap URL `https://*.trycloudflare.com`, memperbarui `window.WA_API_BASE` di `public/config.js`, serta melakukan commit/update Gist otomatis jika kredensial diatur di `.env`.
 
 ### B. Daftar Endpoint API Utama
-* **Autentikasi & Sesi:** `POST /api/auth/logout`, `GET /api/status`, `GET /api/antrian-status`, `GET /api/fotoprofil`, `POST /api/connect`, `POST /api/disconnect`, dan `POST /api/logout` (mengelola sesi `waSessions` dan direktori `.wwebjs_auth`).
+* **Autentikasi & Sesi:** `POST /api/auth/logout`, `GET /api/status`, `GET /api/antrian-status`, `GET /api/fotoprofil`, `GET /api/quota`, `POST /api/connect`, `POST /api/disconnect`, dan `POST /api/logout` (mengelola sesi `waSessions`, kuota harian, dan direktori `.wwebjs_auth`).
 * **Sumber Data:** `GET /api/sheet/fetch` (mengambil dan memetakan tabel Google Sheet dengan *fallback* ekspor `.xlsx`) serta `POST /api/import/file` (memproses unggahan file menggunakan `multer` dan `xlsx`).
 * **Pengiriman & Dokumen:** `POST /api/send` (memproses antrean pengiriman, personalisasi variabel `{Kolom}`, pemendek URL `/s/:id`, dan opsi pengiriman `sendSeen: false`) serta `GET /api/readme.pdf` (merender file `README.md` menjadi PDF menggunakan Puppeteer/Chrome).
 

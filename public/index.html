@@ -402,17 +402,28 @@
     <label>Isi pesan</label>
     <textarea id="message" placeholder="Halo {Nama}, ini pesan broadcast..."></textarea>
 
-    <label>Lampiran gambar (opsional, maks. 8 MB)</label>
-    <input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
-    <label>Link (panggil dengan {link} pada isi pesan)</label>
-    <input id="messageLink" placeholder="https://..." type="text" />
+    <label>Lampiran 1 (opsional, gambar/dokumen, maks. 8 MB)</label>
+    <input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" />
     <div id="imagePreviewWrap" class="image-preview">
-      <img id="imagePreview" alt="Preview lampiran" />
+      <img id="imagePreview" alt="Preview lampiran" style="display:none;" />
       <div>
         <div id="imageFileName" class="muted"></div>
-        <button class="secondary" id="btnRemoveImage" type="button">Hapus gambar</button>
+        <button class="secondary" id="btnRemoveImage" type="button">Hapus lampiran</button>
       </div>
     </div>
+
+    <label>Lampiran 2 (opsional, gambar/dokumen, maks. 8 MB)</label>
+    <input id="imageFile2" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" />
+    <div id="imagePreviewWrap2" class="image-preview">
+      <img id="imagePreview2" alt="Preview lampiran 2" style="display:none;" />
+      <div>
+        <div id="imageFileName2" class="muted"></div>
+        <button class="secondary" id="btnRemoveImage2" type="button">Hapus lampiran</button>
+      </div>
+    </div>
+
+    <label>Link (panggil dengan {link} pada isi pesan)</label>
+    <input id="messageLink" placeholder="https://..." type="text" />
 
     <div class="row">
       <div style="flex:1">
@@ -569,8 +580,10 @@ let nameColumn = null;      // judul kolom nama pada tabel -> kode {JudulKolom}
 let numberColumn = null;    // judul kolom nomor pada tabel
 let currentJobId = null;
 let pollTimer = null;
-let selectedImage = null;   // data URL gambar
+let selectedImage = null;   // data URL lampiran 1
 let selectedImageName = '';
+let selectedImage2 = null;  // data URL lampiran 2
+let selectedImage2Name = '';
 
 function escapeHtml(value) {
   return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, c => ({
@@ -1249,41 +1262,82 @@ function updateNameColHint() {
     + `Kode tidak dikenal ditolak.`;
 }
 
-// ---------- Image attachment ----------
-$('imageFile').onchange = () => {
-  const file = $('imageFile').files && $('imageFile').files[0];
-  if (!file) { clearImage(); return; }
-  if (!file.type || !file.type.startsWith('image/')) {
-    alert('File harus berupa gambar (JPG/PNG/WEBP/GIF).');
-    clearImage();
+// ---------- Attachments (2 slots) ----------
+const ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024;
+const IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/jpg']);
+const DOCUMENT_MIME_TYPES = new Set([
+  'application/pdf',
+  'text/plain',
+  'text/csv',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+]);
+const ATTACHMENT_EXTENSIONS = new Set(['jpg','jpeg','png','webp','gif','pdf','doc','docx','xls','xlsx','ppt','pptx','txt','csv']);
+
+function attachmentExtension(name) { return String(name || '').split('.').pop().toLowerCase(); }
+function isAllowedAttachment(file) {
+  const mime = String(file.type || '').toLowerCase();
+  const ext = attachmentExtension(file.name);
+  if (mime.startsWith('image/') && IMAGE_MIME_TYPES.has(mime)) return true;
+  if (DOCUMENT_MIME_TYPES.has(mime)) return true;
+  // Beberapa browser kosong MIME; pakai ekstensi awal, backend tetap validasi ketat.
+  if (!mime && ATTACHMENT_EXTENSIONS.has(ext)) return true;
+  if (mime === 'application/octet-stream' && ATTACHMENT_EXTENSIONS.has(ext)) return true;
+  return false;
+}
+function attachmentIds(slot) {
+  const n = slot === 2 ? '2' : '';
+  return { input: 'imageFile' + n, wrap: 'imagePreviewWrap' + n, img: 'imagePreview' + n, name: 'imageFileName' + n, button: 'btnRemoveImage' + n };
+}
+function setAttachmentData(slot, dataUrl, fileName) {
+  if (slot === 2) { selectedImage2 = dataUrl; selectedImage2Name = fileName; }
+  else { selectedImage = dataUrl; selectedImageName = fileName; }
+}
+function clearAttachmentSlot(slot = 1) {
+  const ids = attachmentIds(slot);
+  setAttachmentData(slot, null, '');
+  if ($(ids.input)) $(ids.input).value = '';
+  if ($(ids.img)) { $(ids.img).src = ''; $(ids.img).style.display = 'none'; }
+  if ($(ids.name)) $(ids.name).textContent = '';
+  if ($(ids.wrap)) $(ids.wrap).style.display = 'none';
+}
+function clearImage() { clearAttachmentSlot(1); }   // kompatibilitas
+function readAttachmentFile(slot) {
+  const ids = attachmentIds(slot);
+  const input = $(ids.input);
+  const file = input && input.files && input.files[0];
+  if (!file) { clearAttachmentSlot(slot); return; }
+  if (!isAllowedAttachment(file)) {
+    alert('File harus berupa gambar (JPG/PNG/WEBP/GIF) atau dokumen (PDF, Word, Excel, PowerPoint, TXT, CSV).');
+    clearAttachmentSlot(slot);
     return;
   }
-  if (file.size > 8 * 1024 * 1024) {
-    alert('Ukuran gambar maksimal 8 MB.');
-    clearImage();
+  if (file.size > ATTACHMENT_MAX_BYTES) {
+    alert('Ukuran lampiran maksimal 8 MB.');
+    clearAttachmentSlot(slot);
     return;
   }
   const reader = new FileReader();
   reader.onload = () => {
-    selectedImage = reader.result;
-    selectedImageName = file.name;
-    $('imagePreview').src = selectedImage;
-    $('imageFileName').textContent = file.name;
-    $('imagePreviewWrap').style.display = 'flex';
+    const result = String(reader.result || '');
+    setAttachmentData(slot, result, file.name);
+    const canPreviewImage = String(file.type || '').startsWith('image/') && result.startsWith('data:image/');
+    if ($(ids.img)) { $(ids.img).src = canPreviewImage ? result : ''; $(ids.img).style.display = canPreviewImage ? 'block' : 'none'; }
+    if ($(ids.name)) $(ids.name).textContent = file.name + ' (' + Math.ceil(file.size / 1024) + ' KB)';
+    if ($(ids.wrap)) $(ids.wrap).style.display = 'flex';
   };
-  reader.onerror = () => { alert('Gagal membaca file gambar.'); clearImage(); };
+  reader.onerror = () => { alert('Gagal membaca lampiran.'); clearAttachmentSlot(slot); };
   reader.readAsDataURL(file);
-};
-
-function clearImage() {
-  selectedImage = null;
-  selectedImageName = '';
-  $('imageFile').value = '';
-  $('imagePreview').src = '';
-  $('imageFileName').textContent = '';
-  $('imagePreviewWrap').style.display = 'none';
 }
-$('btnRemoveImage').onclick = clearImage;
+
+$('imageFile').onchange = () => readAttachmentFile(1);
+$('imageFile2').onchange = () => readAttachmentFile(2);
+$('btnRemoveImage').onclick = () => clearAttachmentSlot(1);
+$('btnRemoveImage2').onclick = () => clearAttachmentSlot(2);
 
 // range penerima: Dari..Sampai mengikuti ID di tabel Daftar Penerima (1-based, inclusive).
 function recipientsInRange() {
@@ -1303,7 +1357,7 @@ function recipientsInRange() {
 $('btnSend').onclick = async () => {
   if (recipients.length === 0) { alert('Daftar penerima kosong.'); return; }
   const message = $('message').value;
-  if (!message.trim() && !selectedImage) { alert('Pesan atau gambar tidak boleh kosong.'); return; }
+  if (!message.trim() && !selectedImage && !selectedImage2) { alert('Pesan atau lampiran tidak boleh kosong.'); return; }
   const selectedRecipients = recipientsInRange(); if (selectedRecipients === null) return;
   if (selectedRecipients.length === 0) { alert('Range Dari/Sampai tidak memilih penerima.'); return; }
   const n = selectedRecipients.length;
@@ -1334,6 +1388,8 @@ $('btnSend').onclick = async () => {
         messageLink: $('messageLink') ? $('messageLink').value : '',
         image: selectedImage,
         imageName: selectedImageName,
+        image2: selectedImage2,
+        image2Name: selectedImage2Name,
         nameColumn,
         numberColumn,
         recipientColumns: recVisibleColumns.map(k => ({ key: k, label: recColumnLabels[k] || REC_COL_LABELS[k] || k })),

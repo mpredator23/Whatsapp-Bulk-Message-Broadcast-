@@ -47,7 +47,7 @@ Pilih salah satu dari tiga tab pada kotak **Sumber Data**:
 3. **Input Manual:** Ketik langsung data penerima pada tabel yang tersedia (gunakan tombol `+ Baris`, `- Baris`, `+ Kolom`, `- Kolom` untuk menyesuaikan ukuran tabel), lalu klik **Tampilkan ke Penerima**.
 
 **Aturan Penting Sumber Data:**
-* **Wajib Ada Kolom Nomor HP:** Tabel wajib memiliki kolom nomor telepon/WhatsApp. Nomor berawalan `08...` akan otomatis disesuaikan menjadi format kode negara Indonesia (`628...`).
+* **Wajib Ada Kolom Nomor HP:** Tabel wajib memiliki kolom nomor telepon/WhatsApp. Nomor yang berawalan `0`, `+62`, spasi `' '`, `00`, atau `.`, mis. `08...`, `+62...`, ` 8...`, `00...`, `.8...`, akan otomatis dinormalisasi ke kode negara Indonesia **`62...`**; format `0062...` juga diterima. Nomor lokal pendek `8...` tetap ditambahi `62`.
 * **Penggabungan Data Otomatis:** Menambahkan data dari sumber baru akan digabungkan dengan daftar yang sudah ada (tidak menghapus data lama). Jika ada nomor yang sama (duplikat), sistem hanya akan melengkapi kolom data yang masih kosong.
 
 ### Langkah 3: Pilih Kolom & Kelola Daftar Penerima

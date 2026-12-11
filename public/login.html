@@ -71,9 +71,10 @@
     </form>
   </section>
 </main>
+<script src="config.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-const API_BASE = /github\.io$/.test(location.hostname) ? 'https://whatsapp-bulk-message-broadcast-production.up.railway.app' : '';
+const API_BASE = String(window.WA_API_BASE || '').replace(/\/+$/, '');
 const TOKEN_KEY = 'wa_token';
 try { document.documentElement.setAttribute('data-theme', localStorage.getItem('wa_bulk_theme') || 'light'); } catch (e) {}
 

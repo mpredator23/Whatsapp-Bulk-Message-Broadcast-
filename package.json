@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "tunnel": "bin/cloudflared.exe tunnel --no-autoupdate --url http://localhost:3000"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

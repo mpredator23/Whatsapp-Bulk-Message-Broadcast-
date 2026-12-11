@@ -1,11 +1,23 @@
 # Dependencies
 node_modules/
 
+# Backend source code (tidak boleh di-push ke GitHub; backend jalan lokal saja)
+server.js
+auth.js
+util.js
+idle.js
+
 # WhatsApp session/cache
 .wwebjs_auth/
 .wwebjs_cache/
 .session*
 session*
+
+# Local data (SQLite database when DATABASE_URL is not set)
+data/
+
+# Tunnel binary
+bin/
 
 # Secrets / environment
 .env

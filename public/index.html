@@ -492,10 +492,11 @@
   </div>
 </div>
 
+<script src="config.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-// Backend API base; API server tersembunyi dari tampilan & dokumentasi.
-const API_BASE = /github\.io$/.test(location.hostname) ? 'https://whatsapp-bulk-message-broadcast-production.up.railway.app' : '';  // GitHub Pages -> Railway; dilayani server sendiri -> same-origin
+// Backend API base: dari config.js (mis. URL tunnel), selain itu same-origin.
+const API_BASE = String(window.WA_API_BASE || '').replace(/\/+$/, '');
 // ---- Login: token disimpan di localStorage, dikirim sebagai Authorization: Bearer ----
 const TOKEN_KEY = 'wa_token';
 function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }

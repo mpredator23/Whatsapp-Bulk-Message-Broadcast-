@@ -73,6 +73,22 @@
 </main>
 <script src="config.js"></script>
 <script>
+// Cek apakah Google OAuth diaktifkan di backend. Jika tidak, sembunyikan tombol Google.
+(async () => {
+  try {
+    const r = await fetch(API_BASE + '/api/auth/config');
+    const d = await r.json().catch(() => ({}));
+    if (!d.google) {
+      const btn = document.getElementById('googleLogin');
+      if (btn) btn.style.display = 'none';
+    }
+  } catch (e) {
+    // Gagal fetch config: sembunyikan tombol Google agar tidak mengarah ke error 503.
+    const btn = document.getElementById('googleLogin');
+    if (btn) btn.style.display = 'none';
+  }
+})();
+
 const $ = (id) => document.getElementById(id);
 const API_BASE = String(window.WA_API_BASE || '').replace(/\/+$/, '');
 const TOKEN_KEY = 'wa_token';

@@ -1,5 +1,5 @@
 // Konfigurasi frontend (diupdate otomatis oleh scripts/tunnel-sync.js)
 //
 window.WA_API_BASE = /github\.io$/.test(location.hostname)
-  ? 'https://correctly-queue-responded-side.trycloudflare.com'
+  ? 'https://charms-cayman-hypothesis-collectors.trycloudflare.com'
   : '';

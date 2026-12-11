@@ -56,6 +56,8 @@
   .status-pill.authenticated { background:#dbeafe; color:#1e40af; }
   .status-pill.qr { background:#fef9c3; color:#854d0e; }
   .status-pill.disconnected { background:#fee2e2; color:#991b1b; }
+  .queue-box { margin-top:10px; padding:10px; background:#fff3cd; border:1px solid #ffecb5; border-radius:8px; font-size:13px; color:#856404; display:none; }
+  .queue-box.queue-active { display:block; }
   .qr-box { text-align:center; padding:12px; }
   .qr-box img { max-width:320px; width:100%; height:auto; border:1px solid #e5e7eb; border-radius:8px; }
   /* Koneksi WhatsApp: QR/profil kiri + tombol kanan vertikal */
@@ -311,6 +313,9 @@
       <!-- kanan: status + tombol fungsi vertikal -->
       <div class="wa-controls">
         <div class="wa-error" id="waError" role="alert"></div>
+        <div id="queueBox" class="queue-box">
+          <strong>Antrean:</strong> <span id="queuePos"></span>. Tunggu slot WhatsApp longgar.
+        </div>
         <div id="draftNotice" role="status" style="display:none;font-size:13px;color:#0a7a4b;margin-top:6px"></div>
         <span class="status-pill" id="statusPill">disconnected</span>
         <div class="wa-buttons-vertical">
@@ -639,12 +644,37 @@ DRAFT_FIELDS.forEach(id => { const el = $(id); if (el) el.addEventListener('inpu
 // Sesi diputus karena idle -> sambung lagi otomatis begitu user berinteraksi dengan halaman (tanpa scan QR ulang).
 let lastWaStatus = '';
 let reconnecting = false;
+let queuePollTimer = null;
+
+async function pollQueue() {
+  try {
+    const d = await api('/api/antrian-status');
+    const box = $('queueBox');
+    const posEl = $('queuePos');
+    if (!box || !posEl) return;
+    if (d.queued) {
+      box.classList.add('queue-active');
+      posEl.textContent = d.position;
+    } else {
+      box.classList.remove('queue-active');
+      if (queuePollTimer) { clearInterval(queuePollTimer); queuePollTimer = null; }
+    }
+  } catch (e) {
+    // diam saja: antrian tidak boleh mengganggu alur utama
+  }
+}
 async function reconnectAfterIdle() {
   if (lastWaStatus !== 'idle' || reconnecting) return;
   reconnecting = true;
   try {
     const r = await api('/api/connect', { method: 'POST' });
-    if (r && r.ok === false) showConnectionError(r.error || 'Gagal menyambung ulang.');
+    if (r && r.ok === false) {
+      if (r.queued) {
+        showConnectionError('Anda dalam antrian posisi ' + r.position + '. Tunggu slot longgar.');
+      } else {
+        showConnectionError(r.error || 'Gagal menyambung ulang.');
+      }
+    }
   } catch (e) {} finally { reconnecting = false; pollStatus(); }
 }
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, reconnectAfterIdle, { passive: true }));
@@ -705,7 +735,9 @@ function updateProfile(d) {
 }
 
 setInterval(pollStatus, 2000);
+setInterval(pollQueue, 5000);
 pollStatus();
+pollQueue();
 
 // ---------- Tema tampilan (Gelap/Terang) ----------
 const THEME_STORAGE_KEY = 'wa_bulk_theme';
@@ -812,7 +844,23 @@ if ($('btnColumnApply')) $('btnColumnApply').onclick = applyPickedColumns;
 if ($('btnColumnCancel')) $('btnColumnCancel').onclick = closeColumnPicker;
 $('btnConnect').onclick = async () => {
   const r = await api('/api/connect', { method: 'POST' });
-  if (r && r.ok === false) showConnectionError(r.error || 'Gagal menghubungkan.');
+  if (r && r.ok === false) {
+    if (r.queued) {
+      // Masuk antrian: tampilkan box dan mulai polling
+      $('queueBox').classList.add('queue-active');
+      $('queuePos').textContent = r.position;
+      if (!queuePollTimer) queuePollTimer = setInterval(pollQueue, 5000);
+      pollQueue();
+      showConnectionError('Anda dalam antrian posisi ' + r.position + '. Tunggu slot longgar.');
+    } else {
+      showConnectionError(r.error || 'Gagal menghubungkan.');
+    }
+  } else {
+    // Berhasil connect: sembunyikan box antrian
+    $('queueBox').classList.remove('queue-active');
+    if (queuePollTimer) { clearInterval(queuePollTimer); queuePollTimer = null; }
+    showConnectionError('');
+  }
   pollStatus();
 };
 $('btnDisconnect').onclick = async () => {

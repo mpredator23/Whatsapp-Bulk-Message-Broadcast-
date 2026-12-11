@@ -97,21 +97,33 @@ function gitPushConfig() {
     return;
   }
   try {
-    // Set remote dengan token untuk autentikasi HTTPS
-    execSync(`git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/${REPO_OWNER}/${REPO_NAME}.git`, { cwd: PROJECT_ROOT, stdio: 'pipe' });
+    // Push pakai URL ber-token sekali pakai ke HEAD:main; remote `origin` TETAP bersih (tanpa token).
+    const repoUrl = `https://github.com/${REPO_OWNER}/${REPO_NAME}.git`;
+    const authedUrl = `https://x-access-token:${GITHUB_TOKEN}@github.com/${REPO_OWNER}/${REPO_NAME}.git`;
     execSync('git add public/config.js', { cwd: PROJECT_ROOT, stdio: 'pipe' });
     // Cek apakah ada perubahan untuk di-commit
     const status = execSync('git status --porcelain', { cwd: PROJECT_ROOT, encoding: 'utf8' });
     if (status.trim()) {
       execSync(`git commit -m "chore: update backend tunnel URL ${new Date().toISOString()}"`, { cwd: PROJECT_ROOT, stdio: 'pipe' });
-      execSync('git push origin main', { cwd: PROJECT_ROOT, stdio: 'pipe' });
+      execSync(`git push "${authedUrl}" HEAD:main`, { cwd: PROJECT_ROOT, stdio: 'pipe' });
       log('config.js di-push ke GitHub main.');
     } else {
       log('Tidak ada perubahan config.js untuk di-commit.');
     }
+    // Safety: pastikan remote origin tidak pernah menyisakan token ter-tanam.
+    try { execSync(`git remote set-url origin ${repoUrl}`, { cwd: PROJECT_ROOT, stdio: 'pipe' }); } catch (e) {}
   } catch (e) {
-    log(`Git push gagal: ${e.message}`);
+    log(`Git push gagal: ${sanitizeSensitive(e && e.message ? e.message : e)}`);
   }
+}
+
+function sanitizeSensitive(msg) {
+  let s = String(msg || '');
+  // Hapus token dari pesan error supaya tidak bocor ke log/console
+  if (GITHUB_TOKEN) s = s.split(GITHUB_TOKEN).join('***');
+  return s
+    .replace(/x-access-token:[^@\s]+@/gi, 'x-access-token:***@')
+    .replace(/ghp_[A-Za-z0-9]+/g, 'ghp_***');
 }
 
 async function enableGitHubPages() {

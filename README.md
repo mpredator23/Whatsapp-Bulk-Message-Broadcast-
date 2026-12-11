@@ -14,13 +14,13 @@ Website lokal untuk mengirim pesan WhatsApp secara massal (broadcast) satu klik,
    (Dependensi utama termasuk multer dan xlsx untuk fitur impor file Excel/CSV.)
 2. Buka browser dan akses alamat: http://localhost:3000
 
-**GitHub Pages**: halaman web repo dideploy ke https://mpredator23.github.io/Whatsapp-Bulk-Message-Broadcast-/ . GitHub Pages menampilkan frontend `public/`. Untuk fungsi penuh (WhatsApp, Google Sheet, Import File, `/api/*`, kirim pesan, README PDF), API backend otomatis tersambung. GitHub Pages hanya statis.
+**GitHub Pages + Backend lokal + Cloudflare Tunnel**: halaman web repo dideploy ke https://mpredator23.github.io/Whatsapp-Bulk-Message-Broadcast-/ . GitHub Pages hanya menampilkan frontend statis `public/`. Untuk fungsi penuh (WhatsApp, Google Sheet, Import File, `/api/*`, kirim pesan, README PDF), backend Node.js harus berjalan di perangkat kamu dan terhubung lewat **Cloudflare Tunnel**. `public/config.js` menyimpan `window.WA_API_BASE`: di GitHub Pages diarahkan ke URL tunnel backend; saat diakses lokal (localhost) `WA_API_BASE=''`. Skrip `scripts/tunnel-sync.js` menyalakan `cloudflared`, menangkap URL `https://*.trycloudflare.com`, memperbarui `public/config.js`, push commit otomatis + update Gist bila konfigurasi aman di `.env`. **Tidak ada kredensial, token, password, atau data pribadi yang dicantumkan di README; kredensial lokal tersimpan di `.env` yang tidak di-commit; data penerima tidak ikut ter-push.**
 
 ========================================================================
 2. PANDUAN PENGGUNAAN (ALUR KERJA)
 ========================================================================
 
-**Akun Login/Logout**: klik tombol **User** pojok kanan atas (sebelah kanan **Read Me**) → **Logout**. Logout `POST /api/auth/logout`, revoke token + hapus `wa_session`, kembali `login.html`. (Logout akun bukan Logout WhatsApp.)
+**Akun Login / Register / Logout**: halaman awal `login.html`. Buka halaman login → **Masuk**, atau klik **Daftar** untuk membuat akun baru. Registrasi: username minimal 3 karakter, password minimal 8 karakter, konfirmasi password harus sama; password disimpan ter-hash. Pendaftaran publik bisa dimatikan backend. Tombol **Masuk dengan Google** hanya tampil bila backend mengonfigurasi Google OAuth; akun Google pertama kali otomatis terhubung atau terdaftar saat login pertama. Pemilihan akun Google tetap milik pengguna. Logout akun klik tombol **User** pojok kanan atas (sebelah kanan **Read Me**) → **Logout**. Logout `POST /api/auth/logout`, revoke token + hapus `wa_session`, kembali `login.html`. (Logout akun bukan Logout WhatsApp.)
 
 **WhatsApp per user**: `waSessions`. `req.user`. `clientId`, `authPath`. `.wwebjs_auth`. **Job**. **Putuskan**.
 
@@ -54,7 +54,7 @@ Langkah 4: Tulis Pesan & Lampiran
 2. Isi Pesan & Variabel Kolom: Tulis isi pesan Anda. Gunakan kode {JudulKolom} (atau {{JudulKolom}}, tidak peka huruf besar/kecil) sesuai judul kolom yang tampil di Daftar Penerima untuk memanggil data masing-masing penerima.
    - Contoh: Halo {Nama}, tagihan sebesar {Tagihan} jatuh tempo pada {Tempo Pembayaran}.
    - Catatan: Kode variabel yang tidak sesuai judul kolom / tidak dikenal akan ditolak. Kolom kosong: memanggil kolom yang tampil tetapi sel penerima kosong akan menghasilkan pesan kosong; kode kolom kosong tidak ditolak hanya karena datanya kosong.
-3. Lampirkan Gambar (Opsional): Unggah satu file gambar (JPG, PNG, WEBP, atau GIF, maksimal 8 MB) yang akan dikirim bersama teks sebagai caption.
+3. Lampirkan Gambar (Opsional): Unggah satu file gambar (JPG, PNG, WEBP, atau GIF, maksimal 8 MB) yang akan dikirim bersama teks sebagai caption. Tombol **Hapus gambar** membatalkan lampiran.
 4. Sisipkan Link (Opsional): Masukkan URL pada kotak Link dan tulis {link} di dalam isi pesan. Jika URL terlalu panjang (> 200 karakter), sistem otomatis meringkasnya menjadi short URL lokal (/s/:id) tanpa menghilangkan fungsi dan parameter asli URL.
 5. Footer Otomatis: Setiap pesan terkirim akan otomatis ditambahkan catatan kaki di bagian paling bawah:
    > Ini adalah pesan otomatis, anda tidak perlu membalas pesan ini.
@@ -64,7 +64,7 @@ Langkah 5: Atur Jeda (Delay) & Rentang Pengiriman
 - Delay Min/Max (Detik): Atur rentang jeda acak antar pengiriman pesan (bawaan: 5 hingga 15 detik) untuk meminimalkan risiko pemblokiran akun WhatsApp.
 
 Langkah 6: Kirim Pesan & Unduh Laporan
-1. Klik tombol Kirim ke Semua (1 Klik) dan konfirmasi jumlah penerima pada jendela peringatan.
+1. Klik tombol **Kirim ke Semua (1 Klik)** dan konfirmasi jumlah penerima pada jendela peringatan. Jika proses sedang berjalan, tombol **Berhenti** menghentikan pengiriman; penerima yang sudah terkirim tetap tercatat, sisanya tidak dikirim.
 2. Pantau Log Proses: Kotak log satu baris akan menampilkan status proses secara real-time (Memeriksa nomor..., Mengirim..., Terkirim... berwarna hijau, atau Gagal... berwarna merah). Nomor yang tidak terdaftar di WhatsApp akan otomatis dilewati dan dicatat gagal.
 3. Laporan PDF: Setelah proses selesai, tabel laporan lengkap (ID, Nama, Nomor Telpon, Status, dan Keterangan) akan muncul. Klik Download Laporan PDF untuk menyimpan hasilnya.
 

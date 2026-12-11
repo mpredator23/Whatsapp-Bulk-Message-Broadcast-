@@ -33,6 +33,7 @@ Langkah 1: Hubungkan Akun WhatsApp
 - Sudah terhubung: Kode QR akan berganti menjadi nama akun dan foto profil WhatsApp Anda. Sesi tersimpan otomatis sehingga Anda tidak perlu scan ulang setiap kali membuka aplikasi.
 - Kontrol Koneksi: Gunakan tombol vertikal di sisi kanan untuk Hubungkan, Putuskan (memutus koneksi sementara), atau Logout (reset sesi) (menghapus sesi tersimpan untuk mengganti akun).
 - Auto-Reconnect: Jika koneksi terputus secara tidak sengaja dari ponsel (misalnya sesi kedaluwarsa atau perangkat dilepas), sistem otomatis membersihkan sesi lama dan menampilkan QR baru. Pemutusan manual lewat tombol Putuskan atau Logout tidak memicu koneksi ulang otomatis.
+- Batas Pengguna Aktif + Antrian: maksimal **2 user aktif** bersamaan (`WA_MAX_SESSIONS=2`, hemat RAM karena tiap sesi menjalankan satu Chromium). Jika kuota penuh, user berikutnya masuk **antrian**; saat slot bocor (sesi idle 15 menit otomatis diputus, atau user lain menekan Putuskan/Logout), slot diberikan otomatis ke user paling depan antrian. Status antrian tampil di halaman, polling `GET /api/antrian-status`. Status koneksi juga disinkronkan saat halaman utama dimuat (refresh F5).
 
 Langkah 2: Masukkan Sumber Data Penerima
 Pilih salah satu dari tiga tab pada kontainer Sumber Data:

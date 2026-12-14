@@ -267,6 +267,9 @@
   [data-theme="dark"] .col-tag { background:#064e3b; color:#a7f3d0; }
   [data-theme="dark"] .col-tag.tmp { background:#4a3f00; color:#fde68a; }
   [data-theme="dark"] .manual-table .row-no { background:#0b1220; }
+  .wa-dev-btn { position:fixed; right:18px; bottom:18px; z-index:9999; display:flex; align-items:center; gap:8px; padding:10px 16px; border-radius:999px; background:#25D366; color:#fff; font-weight:700; font-size:14px; text-decoration:none; box-shadow:0 6px 20px rgba(0,0,0,.25); transition:.15s; }
+  .wa-dev-btn:hover { background:#1ebe57; transform:translateY(-1px); }
+  .wa-dev-btn svg { flex:none; }
 </style>
 </head>
 <body class="auth-pending">
@@ -1515,5 +1518,9 @@ async function loadReport(jobId) {
   } catch (e) {}
 }
 </script>
+<a class="wa-dev-btn" href="https://wa.me/6282285336961" target="_blank" rel="noopener" title="Hubungi Developer via WhatsApp">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.48 3 2 7.03 2 12c0 2.1.8 4.03 2.13 5.54L3 21l3.6-1.08C8.1 20.6 10 21 12 21c5.52 0 10-4.03 10-9S17.52 3 12 3zm0 16c-1.8 0-3.5-.45-5-1.3l-.36-.2-2.14.64.66-2.03-.23-.37A6.9 6.9 0 0 1 4 12c0-3.86 3.59-7 8-7s8 3.14 8 7-3.59 7-8 7z"/></svg>
+  Hubungi Developer
+</a>
 </body>
 </html>

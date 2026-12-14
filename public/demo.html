@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Demo - Whatsapp Bulk Messages System</title>
+<style>
+  :root {
+    --green:#25D366; --dark:#075E54; --bg:#f0f2f5; --card:#fff;
+    --text:#1f2937; --muted:#6b7280; --danger:#ef4444; --border:#d1d5db;
+  }
+  [data-theme="dark"] {
+    --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8;
+    --danger:#f87171; --border:#334155;
+  }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font-family:'Segoe UI',Arial,sans-serif; background:var(--bg); color:var(--text); }
+  header { background:linear-gradient(135deg,var(--dark),var(--green)); color:#fff; padding:18px 24px; }
+  .header-inner { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; font-size:13px; opacity:.9; }
+  .header-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .header-actions button, .header-actions a {
+    background:#fff; color:var(--dark); border:1px solid rgba(255,255,255,.6); border-radius:8px;
+    padding:8px 12px; font-weight:700; font-size:13px; cursor:pointer; text-decoration:none;
+  }
+  .demo-badge { background:#111827; color:#fbbf24; border-radius:999px; padding:6px 12px; font-size:12px; font-weight:800; letter-spacing:.5px; }
+  .demo-banner { background:#fef3c7; color:#92400e; border-bottom:1px solid #fde68a; padding:10px 24px; font-size:13px; font-weight:600; }
+  [data-theme="dark"] .demo-banner { background:#4a3f00; color:#fde68a; border-color:#6b5b00; }
+  .container { max-width:1400px; margin:16px auto; padding:0 16px; display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:900px) { .container { grid-template-columns:1fr; } }
+  .card { background:var(--card); border-radius:12px; padding:18px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .card h2 { margin:0 0 12px; font-size:16px; color:var(--dark); display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  [data-theme="dark"] .card h2 { color:#7dd3a8; }
+  label { display:block; font-size:13px; font-weight:600; margin:8px 0 4px; color:var(--muted); }
+  input, textarea, select { width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font:inherit; background:transparent; color:var(--text); }
+  textarea { min-height:100px; resize:vertical; }
+  button { padding:9px 14px; border:none; border-radius:8px; font-weight:600; font-size:13px; cursor:pointer; }
+  button.primary { background:var(--green); color:#fff; }
+  button.primary:hover { background:#1ebe57; }
+  button.secondary { background:#e5e7eb; color:#111; }
+  [data-theme="dark"] button.secondary { background:#334155; color:#f1f5f9; }
+  button.danger { background:var(--danger); color:#fff; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .status-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; background:#dcfce7; color:#166534; }
+  .chip { display:inline-block; padding:3px 9px; border-radius:999px; background:#e5e7eb; color:#374151; font-size:12px; font-weight:700; }
+  [data-theme="dark"] .chip { background:#334155; color:#e2e8f0; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); margin-bottom:12px; flex-wrap:wrap; }
+  .tab-btn { background:transparent; color:var(--muted); border:1px solid transparent; border-bottom:none; border-radius:8px 8px 0 0; padding:8px 12px; font-weight:700; }
+  .tab-btn.active { background:var(--card); color:var(--text); border-color:var(--border); }
+  .panel.hidden { display:none; }
+  .table-wrap { max-height:240px; overflow:auto; border:1px solid var(--border); border-radius:8px; margin-top:8px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { padding:7px 9px; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }
+  th { background:rgba(0,0,0,.04); position:sticky; top:0; }
+  [data-theme="dark"] th { background:#0b1220; }
+  .manual-cell, .manual-head { min-width:130px; padding:5px 7px; }
+  .wa-connect { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  .wa-profile { display:flex; align-items:center; gap:12px; }
+  .wa-avatar { width:64px; height:64px; border-radius:50%; background:linear-gradient(135deg,var(--dark),var(--green)); color:#fff; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:800; }
+  .muted { color:var(--muted); font-size:12.5px; }
+  .btns-vertical { display:flex; flex-direction:column; gap:8px; min-width:180px; }
+  .progress { height:14px; background:#e5e7eb; border-radius:999px; overflow:hidden; margin:10px 0; }
+  [data-theme="dark"] .progress { background:#334155; }
+  .progress-bar { height:100%; width:0; background:var(--green); transition:width .25s; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; text-align:center; margin-top:8px; }
+  .stat { background:rgba(0,0,0,.04); border-radius:8px; padding:8px 4px; }
+  [data-theme="dark"] .stat { background:#0b1220; }
+  .stat b { display:block; font-size:18px; }
+  .stat span { font-size:11px; color:var(--muted); }
+  .log { background:#0b1220; color:#d1fae5; font-family:Consolas,monospace; font-size:12px; border-radius:8px; padding:10px; height:140px; overflow:auto; margin-top:8px; }
+  .log .err { color:#fca5a5; }
+  .log .ok { color:#86efac; }
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; z-index:10000; padding:16px; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--card); color:var(--text); border-radius:12px; padding:18px; width:min(480px,100%); max-height:80vh; overflow:auto; }
+  .modal h3 { margin:0 0 12px; }
+  .col-check { display:flex; align-items:center; gap:8px; padding:6px 0; font-size:14px; }
+  .col-check input { width:auto; }
+  .footer-note { text-align:center; color:var(--muted); font-size:12px; padding:18px; }
+  .image-preview { display:none; margin-top:10px; padding:10px; background:rgba(0,0,0,.03); border:1px solid var(--border); border-radius:8px; }
+  [data-theme="dark"] .image-preview { background:#0b1220; }
+  .image-preview img { max-width:160px; max-height:110px; border-radius:6px; display:block; margin-bottom:6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <div>
+      <h1>Whatsapp Bulk Messages System</h1>
+      <p>Demo interaktif — kirim WhatsApp secara massal satu klik (simulasi).</p>
+    </div>
+    <div class="header-actions">
+      <span class="demo-badge">MODE DEMO</span>
+      <button type="button" id="btnTheme">🌙 Gelap</button>
+      <a href="index.html">Buka Aplikasi</a>
+    </div>
+  </div>
+</header>
+<div class="demo-banner">⚠️ Ini halaman demo. Semua data fiktif dan tidak ada pesan WhatsApp yang benar-benar dikirim. Tidak perlu login atau server.</div>
+
+<div class="container">
+  <!-- Koneksi WhatsApp -->
+  <div class="card">
+    <h2>Koneksi WhatsApp <span class="chip">demo</span></h2>
+    <div class="wa-connect">
+      <div class="wa-profile">
+        <div class="wa-avatar">D</div>
+        <div>
+          <div class="muted">Terhubung sebagai:</div>
+          <strong>Akun Demo</strong>
+          <div class="muted">+62 812-0000-0000 (contoh)</div>
+        </div>
+      </div>
+      <div>
+        <span class="status-pill">ready</span>
+      </div>
+      <div class="btns-vertical">
+        <button class="primary" disabled title="Nonaktif pada demo">Hubungkan</button>
+        <button class="secondary" disabled title="Nonaktif pada demo">Putuskan</button>
+        <button class="danger" disabled title="Nonaktif pada demo">Logout (reset sesi)</button>
+      </div>
+    </div>
+    <p class="muted" style="margin:12px 0 0;">Pada demo, koneksi WhatsApp disimulasikan. Di aplikasi asli, kamu scan QR dari ponsel.</p>
+  </div>
+
+  <!-- Sumber Data -->
+  <div class="card">
+    <h2>Sumber Data</h2>
+    <div class="tabs" id="sourceTabs">
+      <button type="button" class="tab-btn active" data-tab="sheet">Google Sheet</button>
+      <button type="button" class="tab-btn" data-tab="file">Import File</button>
+      <button type="button" class="tab-btn" data-tab="manual">Input Manual</button>
+    </div>
+
+    <div class="panel" id="panel-sheet">
+      <label>Link / ID Google Sheet (demo)</label>
+      <input id="sheetId" value="https://docs.google.com/spreadsheets/d/contoh-demo" />
+      <div class="row" style="margin-top:10px;">
+        <button class="primary" id="btnSheetFetch">Ambil Data (demo)</button>
+      </div>
+      <p class="muted">Demo memakai tabel contoh, bukan Google Sheet sungguhan.</p>
+      <div class="table-wrap" id="sheetPreviewWrap" style="display:none;">
+        <table id="sheetPreview"></table>
+      </div>
+    </div>
+
+    <div class="panel hidden" id="panel-file">
+      <label>File (.csv, .tsv, .txt)</label>
+      <input id="importFile" type="file" accept=".csv,.tsv,.txt" />
+      <div class="row" style="margin-top:10px;">
+        <button class="primary" id="btnImportFile">Ambil Data</button>
+      </div>
+      <p class="muted">File dibaca langsung di browser (tidak diunggah ke mana pun). Format .xlsx/.xls di aplikasi asli didukung backend.</p>
+    </div>
+
+    <div class="panel hidden" id="panel-manual">
+      <div class="row" style="margin-bottom:8px;">
+        <button type="button" class="secondary" id="btnAddRow">+ Baris</button>
+        <button type="button" class="secondary" id="btnAddColumn">+ Kolom</button>
+        <button type="button" class="secondary" id="btnRemoveColumn">− Kolom</button>
+        <button type="button" class="secondary" id="btnRemoveRow">− Baris</button>
+        <button type="button" class="primary" id="btnManualApply">Tampilkan ke Penerima</button>
+      </div>
+      <div class="table-wrap">
+        <table id="manualTable"><thead><tr></tr></thead><tbody></tbody></table>
+      </div>
+      <p class="muted" id="manualInfo"></p>
+    </div>
+  </div>
+
+  <!-- Daftar Penerima -->
+  <div class="card">
+    <h2>Daftar Penerima <span class="chip" id="recipientCount">0 nomor</span></h2>
+    <div class="row" style="justify-content:flex-end;">
+      <button type="button" class="danger" id="btnResetRecipients">Reset Tabel</button>
+    </div>
+    <div class="table-wrap">
+      <table id="recipientsTable">
+        <thead><tr><th>#</th><th>Nomor Telpon</th><th>Nama</th><th>Tagihan</th><th>Aksi</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="muted" id="recipientsInfo">Belum ada penerima. Ambil data dari sumber di atas.</p>
+  </div>
+
+  <!-- Pesan -->
+  <div class="card">
+    <h2>Pesan</h2>
+    <label>Header pesan broadcast (opsional)</label>
+    <input id="messageHeader" placeholder="Judul pesan..." />
+    <label>Isi pesan</label>
+    <textarea id="message" placeholder="Halo {Nama}, tagihan sebesar {Tagihan} jatuh tempo pada {Tempo Pembayaran}.">Halo {Nama}, tagihan sebesar {Tagihan} jatuh tempo pada {Tempo Pembayaran}.</textarea>
+    <label>Lampiran (demo, tidak dikirim)</label>
+    <input id="imageFile" type="file" accept="image/*" />
+    <div class="image-preview" id="imagePreviewWrap">
+      <img id="imagePreview" alt="Preview lampiran" />
+      <div id="imageFileName" class="muted"></div>
+      <button class="secondary" id="btnRemoveImage" type="button" style="margin-top:6px;">Hapus lampiran</button>
+    </div>
+    <label>Link (panggil dengan {link})</label>
+    <input id="messageLink" placeholder="https://..." />
+    <div class="row" style="margin-top:12px;">
+      <div style="flex:1;"><label>Dari</label><input id="rangeFrom" type="number" value="1" min="1" /></div>
+      <div style="flex:1;"><label>Sampai</label><input id="rangeTo" type="number" value="200" min="1" /></div>
+    </div>
+    <div class="row">
+      <div style="flex:1;"><label>Delay Min (detik)</label><input id="delayMin" type="number" value="5" min="0" /></div>
+      <div style="flex:1;"><label>Delay Max (detik)</label><input id="delayMax" type="number" value="15" min="0" /></div>
+    </div>
+  </div>
+
+  <!-- Progress & Log -->
+  <div class="card">
+    <h2>Progress &amp; Log <span class="chip" id="quotaChip">Kuota demo: 50/hari</span></h2>
+    <div class="row">
+      <button class="primary" id="btnSend" style="flex:1;">▶ Kirim ke Semua (1 Klik)</button>
+      <button class="danger" id="btnStop" disabled>Berhenti</button>
+    </div>
+    <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="muted" id="progressText">Siap.</div>
+    <div class="stats">
+      <div class="stat"><b id="statTotal">0</b><span>Total</span></div>
+      <div class="stat"><b id="statSent">0</b><span>Terkirim</span></div>
+      <div class="stat"><b id="statFailed">0</b><span>Gagal</span></div>
+      <div class="stat"><b id="statSkipped">0</b><span>Dilewati</span></div>
+    </div>
+    <div class="log" id="logBox"></div>
+    <div class="row" style="margin-top:10px; justify-content:flex-end;">
+      <button class="secondary" id="btnDownloadReport" disabled>Download Laporan (CSV)</button>
+    </div>
+    <div class="table-wrap" id="reportWrap" style="display:none;">
+      <table id="reportTable">
+        <thead><tr><th>ID</th><th>Nama</th><th>Nomor</th><th>Status</th><th>Keterangan</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="columnModal">
+  <div class="modal">
+    <h3>Pilih Kolom</h3>
+    <div id="columnChecks"></div>
+    <div class="row" style="justify-content:flex-end; margin-top:12px;">
+      <button type="button" class="secondary" id="btnColumnCancel">Batal</button>
+      <button type="button" class="primary" id="btnColumnApply">Terapkan</button>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">Demo portfolio · data fiktif · tanpa server, tanpa login, tanpa pesan nyata.</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// ---------- Tema ----------
+const THEME_KEY = 'wa_bulk_theme';
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  if ($('btnTheme')) $('btnTheme').textContent = theme === 'dark' ? '☀️ Terang' : '🌙 Gelap';
+  try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+}
+(function initTheme() {
+  let theme = 'light';
+  try { theme = localStorage.getItem(THEME_KEY) || 'light'; } catch (e) {}
+  applyTheme(theme);
+})();
+$('btnTheme').onclick = () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+
+// ---------- Data contoh FIKTIF ----------
+const DEMO_SHEET = {
+  columns: ['Nama', 'Nomor Telpon', 'Invoice', 'Tagihan', 'Tempo Pembayaran'],
+  rows: [
+    ['Budi Santoso', '0812-0000-0001', 'INV-DEMO-001', 'Rp 150.000', '05 Jan 2027'],
+    ['Siti Aminah', '0812-0000-0002', 'INV-DEMO-002', 'Rp 275.000', '06 Jan 2027'],
+    ['Andi Wijaya', '0812-0000-0003', 'INV-DEMO-003', 'Rp 320.000', '07 Jan 2027'],
+    ['Dewi Lestari', '0812-0000-0004', 'INV-DEMO-004', 'Rp 185.000', '08 Jan 2027'],
+    ['Rizky Pratama', '0812-0000-0005', 'INV-DEMO-005', 'Rp 410.000', '09 Jan 2027'],
+    ['Nur Aisyah', '0812-0000-0006', 'INV-DEMO-006', 'Rp 230.000', '10 Jan 2027']
+  ]
+};
+
+// ---------- State ----------
+let recipients = [];          // { number, name, tagihan, tempoPembayaran, ... }
+let recColumns = ['name', 'number', 'tagihan'];   // kolom tampil di Daftar Penerima
+let recLabels = { name: 'Nama', number: 'Nomor Telpon', tagihan: 'Tagihan' };
+let manualData = { columns: ['Nomor Telpon', 'Nama'], rows: [['', '']] };
+let pendingColumns = null;     // untuk modal pilih kolom
+let pendingApply = null;
+let stopRequested = false;
+let sending = false;
+let reportRows = [];
+let quotaUsed = 0;
+const FREE_LIMIT = 50;
+
+// ---------- Util ----------
+function escapeHtml(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function normalizePhone(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return null;
+  s = s.replace(/^[\s.]+/, '');
+  if (s.startsWith('00+')) s = s.slice(2);
+  s = s.replace(/[^\d+]/g, '');
+  if (s.startsWith('+')) s = s.slice(1);
+  if (s.startsWith('62')) {
+    s = s.slice(2); if (s.startsWith('0')) s = s.slice(1);
+    s = '62' + s;
+  } else if (s.startsWith('00')) {
+    let rest = s.slice(2);
+    if (rest.startsWith('62')) { rest = rest.slice(2); if (rest.startsWith('0')) rest = rest.slice(1); }
+    s = '62' + rest;
+  } else if (s.startsWith('0')) {
+    s = '62' + s.slice(1);
+  } else if (/^8\d{9,10}$/.test(s)) {
+    s = '62' + s;
+  } else if (s.length <= 10) {
+    s = '62' + s;
+  }
+  return /^\d{8,15}$/.test(s) ? s : null;
+}
+function headerKey(h) {
+  return String(h || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[._,\/\\()\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function detectColumn(columns, kind) {
+  const aliases = kind === 'number'
+    ? ['nomor', 'nomor telpon', 'nomor telepon', 'no hp', 'no telpon', 'no telepon', 'no wa', 'nomor wa', 'nomor whatsapp', 'phone', 'phone number', 'whatsapp', 'hp', 'handphone', 'ponsel', 'number', 'telp', 'tlp']
+    : ['nama', 'name', 'nama pemilik', 'nama penerima', 'nama kontak', 'kontak', 'contact', 'customer', 'pelanggan', 'nama lengkap', 'full name'];
+  const idx = columns.findIndex(c => aliases.includes(headerKey(c)));
+  return idx;
+}
+
+// ---------- Sumber Data: tabs ----------
+document.querySelectorAll('#sourceTabs .tab-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#sourceTabs .tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.panel').forEach(p => p.classList.add('hidden'));
+    $('panel-' + btn.getAttribute('data-tab')).classList.remove('hidden');
+    if (btn.getAttribute('data-tab') === 'manual') renderManualTable();
+  };
+});
+
+// Google Sheet demo
+$('btnSheetFetch').onclick = () => {
+  renderPreview('sheetPreview', DEMO_SHEET);
+  $('sheetPreviewWrap').style.display = 'block';
+  openColumnPicker(DEMO_SHEET.columns, (checked) => applySource(DEMO_SHEET, checked));
+};
+function renderPreview(tableId, table) {
+  const el = $(tableId);
+  el.innerHTML = '<thead><tr>' + table.columns.map(c => '<th>' + escapeHtml(c) + '</th>').join('') + '</tr></thead>'
+    + '<tbody>' + table.rows.map(r => '<tr>' + r.map(c => '<td>' + escapeHtml(c) + '</td>').join('') + '</tr>').join('') + '</tbody>';
+}
+
+// Import File demo (CSV/TSV/TXT, diproses di browser)
+$('btnImportFile').onclick = () => {
+  const file = $('importFile').files && $('importFile').files[0];
+  if (!file) { alert('Pilih file dulu (.csv/.tsv/.txt).'); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const text = String(reader.result || '').replace(/^\uFEFF/, '');
+    const delimiter = text.includes('\t') && !text.includes(',') ? '\t' : ',';
+    const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+    if (lines.length < 2) { alert('File perlu baris header + minimal 1 baris data.'); return; }
+    const columns = splitLine(lines[0], delimiter);
+    const rows = lines.slice(1).map(l => splitLine(l, delimiter));
+    openColumnPicker(columns, (checked) => applySource({ columns, rows }, checked));
+  };
+  reader.onerror = () => alert('Gagal membaca file.');
+  reader.readAsText(file);
+};
+function splitLine(line, delimiter) {
+  const out = []; let cur = ''; let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') { inQ = !inQ; continue; }
+    if (c === delimiter && !inQ) { out.push(cur.trim()); cur = ''; continue; }
+    cur += c;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+// Input Manual
+function renderManualTable() {
+  const head = $('manualTable').querySelector('thead tr');
+  head.innerHTML = manualData.columns.map((c, i) => '<th><input class="manual-head" data-c="' + i + '" value="' + escapeHtml(c) + '" /></th>').join('') + '<th>#</th>';
+  const tbody = $('manualTable').querySelector('tbody');
+  tbody.innerHTML = manualData.rows.map((r, ri) => '<tr>' + manualData.columns.map((_, ci) =>
+    '<td><input class="manual-cell" data-r="' + ri + '" data-c="' + ci + '" value="' + escapeHtml(r[ci] || '') + '" /></td>').join('')
+    + '<td>' + (ri + 1) + '</td></tr>').join('');
+  tbody.querySelectorAll('.manual-cell').forEach(inp => inp.onchange = () => {
+    manualData.rows[+inp.getAttribute('data-r')][+inp.getAttribute('data-c')] = inp.value;
+  });
+  head.querySelectorAll('.manual-head').forEach(inp => inp.onchange = () => {
+    manualData.columns[+inp.getAttribute('data-c')] = inp.value || ('Kolom ' + (+inp.getAttribute('data-c') + 1));
+    renderManualTable();
+  });
+}
+$('btnAddRow').onclick = () => { manualData.rows.push(manualData.columns.map(() => '')); renderManualTable(); };
+$('btnRemoveRow').onclick = () => { if (manualData.rows.length > 1) manualData.rows.pop(); renderManualTable(); };
+$('btnAddColumn').onclick = () => { manualData.columns.push('Kolom ' + (manualData.columns.length + 1)); manualData.rows.forEach(r => r.push('')); renderManualTable(); };
+$('btnRemoveColumn').onclick = () => { if (manualData.columns.length > 1) { manualData.columns.pop(); manualData.rows.forEach(r => r.pop()); renderManualTable(); } };
+$('btnManualApply').onclick = () => {
+  const table = { columns: manualData.columns.slice(), rows: manualData.rows.filter(r => r.some(c => String(c || '').trim() !== '')) };
+  if (!table.rows.length) { alert('Tabel manual masih kosong.'); return; }
+  applySource(table, table.columns.map((_, i) => i));
+  $('manualInfo').textContent = 'Daftar penerima diperbarui (total ' + recipients.length + ' nomor).';
+};
+
+// ---------- Modal pilih kolom ----------
+function openColumnPicker(columns, onApply) {
+  pendingColumns = columns;
+  pendingApply = onApply;
+  $('columnChecks').innerHTML = columns.map((c, i) =>
+    '<label class="col-check"><input type="checkbox" data-idx="' + i + '" checked /> <span>' + escapeHtml(c) + '</span></label>').join('');
+  $('columnModal').classList.add('open');
+}
+$('btnColumnCancel').onclick = () => $('columnModal').classList.remove('open');
+$('btnColumnApply').onclick = () => {
+  const checked = Array.from($('columnChecks').querySelectorAll('input[type=checkbox]')).map((el, i) => el.checked ? i : -1).filter(i => i >= 0);
+  const fn = pendingApply;
+  $('columnModal').classList.remove('open');
+  if (fn) fn(checked);
+};
+
+// ---------- Terapkan sumber ke Daftar Penerima ----------
+function applySource(table, checkedIndices) {
+  const numberIdx = detectColumn(table.columns, 'number');
+  if (numberIdx < 0) { alert('Tabel wajib memiliki kolom nomor telepon/WhatsApp (mis. "Nomor Telpon").'); return; }
+  const nameIdx = detectColumn(table.columns, 'name');
+  const checked = checkedIndices || table.columns.map((_, i) => i);
+  const incoming = [];
+  table.rows.forEach(r => {
+    const num = normalizePhone(r[numberIdx]);
+    if (!num) return;
+    if (incoming.find(x => x.number === num)) return;
+    const rec = { number: num, name: nameIdx >= 0 ? String(r[nameIdx] || '').trim() : '' };
+    checked.forEach(i => {
+      if (i === numberIdx || i === nameIdx) return;
+      const label = table.columns[i] || ('Kolom ' + (i + 1));
+      rec[label] = String(r[i] || '').trim();
+    });
+    incoming.push(rec);
+  });
+  // gabungkan: nomor duplikat hanya melengkapi kolom kosong
+  const map = new Map(recipients.map(r => [r.number, { ...r }]));
+  incoming.forEach(r => {
+    if (!map.has(r.number)) { map.set(r.number, { ...r }); return; }
+    const prev = map.get(r.number);
+    Object.keys(r).forEach(k => { if (r[k] !== '' && r[k] != null && (prev[k] === '' || prev[k] == null)) prev[k] = r[k]; });
+  });
+  recipients = Array.from(map.values());
+  const extraLabels = [];
+  checked.forEach(i => {
+    if (i === numberIdx || i === nameIdx) return;
+    const label = table.columns[i] || ('Kolom ' + (i + 1));
+    if (!extraLabels.includes(label)) extraLabels.push(label);
+  });
+  recColumns = ['name', 'number', ...extraLabels.filter(l => l === 'Tagihan').slice(0, 1)];
+  extraLabels.forEach(l => { recLabels[l] = l; });
+  renderRecipients();
+}
+
+// ---------- Render Daftar Penerima ----------
+function renderRecipients() {
+  $('recipientCount').textContent = recipients.length + ' nomor';
+  const tbody = $('recipientsTable').querySelector('tbody');
+  tbody.innerHTML = recipients.map((r, i) => {
+    const cells = recColumns.map(k => '<td>' + escapeHtml(r[k] == null ? '' : r[k]) + '</td>').join('');
+    return '<tr><td>' + (i + 1) + '</td>' + cells
+      + '<td><button type="button" class="secondary recipient-edit" data-i="' + i + '">Edit</button> '
+      + '<button type="button" class="danger recipient-delete" data-i="' + i + '">Hapus</button></td></tr>';
+  }).join('');
+  tbody.querySelectorAll('.recipient-edit').forEach(b => b.onclick = () => editRecipient(+b.getAttribute('data-i')));
+  tbody.querySelectorAll('.recipient-delete').forEach(b => b.onclick = () => { recipients.splice(+b.getAttribute('data-i'), 1); renderRecipients(); });
+  $('recipientsInfo').textContent = recipients.length
+    ? 'Nomor otomatis dinormalisasi ke format 62... (contoh: 0812... → 62812...).'
+    : 'Belum ada penerima. Ambil data dari sumber di atas.';
+}
+function editRecipient(index) {
+  const current = recipients[index]; if (!current) return;
+  const numInput = prompt('Nomor Telpon', current.number);
+  if (numInput === null) return;
+  const num = normalizePhone(numInput);
+  if (!num) { alert('Nomor Telpon kosong/tidak valid.'); return; }
+  if (recipients.some((r, i) => i !== index && r.number === num)) { alert('Nomor sudah ada di daftar penerima.'); return; }
+  const nameInput = prompt('Nama', current.name || '');
+  if (nameInput === null) return;
+  recipients[index] = { ...current, number: num, name: nameInput.trim() };
+  renderRecipients();
+}
+$('btnResetRecipients').onclick = () => { if (confirm('Kosongkan seluruh daftar penerima?')) { recipients = []; renderRecipients(); } };
+
+// ---------- Lampiran (demo) ----------
+$('imageFile').onchange = () => {
+  const file = $('imageFile').files && $('imageFile').files[0];
+  if (!file) { clearImage(); return; }
+  if (!String(file.type || '').startsWith('image/')) { alert('File harus berupa gambar.'); clearImage(); return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    $('imagePreview').src = reader.result;
+    $('imageFileName').textContent = file.name;
+    $('imagePreviewWrap').style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+};
+function clearImage() { $('imageFile').value = ''; $('imagePreview').src = ''; $('imageFileName').textContent = ''; $('imagePreviewWrap').style.display = 'none'; }
+$('btnRemoveImage').onclick = clearImage;
+
+// ---------- Kirim (simulasi) ----------
+function logLine(msg, cls) {
+  const box = $('logBox');
+  const div = document.createElement('div');
+  if (cls) div.className = cls;
+  div.textContent = '[' + new Date().toLocaleTimeString('id-ID') + '] ' + msg;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function selectedRecipients() {
+  const from = Math.max(1, parseInt($('rangeFrom').value, 10) || 1);
+  const to = Math.max(from, parseInt($('rangeTo').value, 10) || recipients.length);
+  return recipients.slice(from - 1, to);
+}
+function personalize(text, rec) {
+  let out = String(text || '');
+  const map = { 'nama': rec.name, 'name': rec.name, 'nomor telpon': rec.number, 'nomor': rec.number, 'number': rec.number, 'link': $('messageLink').value || '' };
+  Object.keys(rec).forEach(k => { if (k !== 'number' && k !== 'name') map[String(k).toLowerCase()] = rec[k]; });
+  out = out.replace(/\{\{?\s*([^{}]+?)\s*\}\}?/g, (m, key) => {
+    const k = String(key).toLowerCase();
+    return Object.prototype.hasOwnProperty.call(map, k) ? String(map[k] == null ? '' : map[k]) : m;
+  });
+  const header = String($('messageHeader').value || '').trim();
+  if (header) out = '*' + header.toUpperCase() + '*\n' + '='.repeat(header.length) + '\n\n' + out;
+  return out + '\n\n> Ini adalah pesan otomatis, anda tidak perlu membalas pesan ini.';
+}
+
+$('btnSend').onclick = async () => {
+  if (sending) return;
+  const list = selectedRecipients();
+  if (!list.length) { alert('Daftar penerima kosong atau range tidak memilih penerima.'); return; }
+  const msg = $('message').value;
+  if (!msg.trim() && !$('imagePreview').src) { alert('Pesan atau lampiran tidak boleh kosong.'); return; }
+  const remaining = FREE_LIMIT - quotaUsed;
+  if (list.length > remaining) { alert('Kuota harian demo tidak cukup. Sisa ' + remaining + ' dari ' + FREE_LIMIT + ' penerima/hari.'); return; }
+  if (!confirm('Kirim pesan (simulasi) ke ' + list.length + ' nomor?')) return;
+
+  sending = true; stopRequested = false; reportRows = [];
+  $('btnSend').disabled = true; $('btnStop').disabled = false;
+  $('logBox').innerHTML = '';
+  $('reportWrap').style.display = 'none';
+  $('reportTable').querySelector('tbody').innerHTML = '';
+  $('btnDownloadReport').disabled = true;
+  $('statTotal').textContent = list.length;
+  $('statSent').textContent = '0'; $('statFailed').textContent = '0'; $('statSkipped').textContent = '0';
+  $('progressBar').style.width = '0%';
+
+  let sent = 0, failed = 0, skipped = 0;
+  const dMin = Math.max(0, parseFloat($('delayMin').value) || 0);
+  const dMax = Math.max(dMin, parseFloat($('delayMax').value) || 0);
+
+  for (let i = 0; i < list.length; i++) {
+    if (stopRequested) { $('progressText').textContent = 'Dihentikan oleh user.'; break; }
+    const rec = list[i];
+    $('progressText').textContent = 'Memeriksa nomor ' + rec.number + '...';
+    await sleep(250);
+    if (stopRequested) break;
+    // aturan demo: setiap penerima ke-5 gagal agar laporan bervariasi
+    const isFail = (i + 1) % 5 === 0;
+    if (isFail) {
+      failed++; $('statFailed').textContent = failed;
+      reportRows.push({ id: i + 1, name: rec.name, number: rec.number, status: 'Gagal', note: 'Nomor tidak terdaftar di WhatsApp (demo)' });
+      logLine('Gagal: ' + rec.number + ' — nomor tidak terdaftar (demo)', 'err');
+    } else {
+      sent++; quotaUsed++; $('statSent').textContent = sent;
+      reportRows.push({ id: i + 1, name: rec.name, number: rec.number, status: 'Terkirim', note: 'Simulasi' });
+      logLine('Terkirim: ' + rec.number + ' (' + personalize(msg, rec).split('\n')[0].slice(0, 40) + '...)', 'ok');
+    }
+    $('progressBar').style.width = Math.round(((i + 1) / list.length) * 100) + '%';
+    updateQuotaChip();
+    // demo mempercepat jeda: detik asli * 100 ms, maks 900 ms
+    const wait = Math.min(900, Math.max(dMin, Math.round(dMin + Math.random() * (dMax - dMin))) * 100);
+    await sleep(wait);
+  }
+
+  sending = false;
+  $('btnSend').disabled = false; $('btnStop').disabled = true;
+  $('progressText').textContent = (stopRequested ? 'Dihentikan.' : 'Selesai.') + ' Terkirim ' + sent + '/' + list.length + ', gagal ' + failed + '.';
+  renderReport();
+  $('btnDownloadReport').disabled = reportRows.length === 0;
+};
+$('btnStop').onclick = () => { stopRequested = true; logLine('Permintaan berhenti...', 'err'); };
+
+function renderReport() {
+  if (!reportRows.length) return;
+  $('reportWrap').style.display = 'block';
+  $('reportTable').querySelector('tbody').innerHTML = reportRows.map(r =>
+    '<tr><td>' + r.id + '</td><td>' + escapeHtml(r.name) + '</td><td>' + escapeHtml(r.number) + '</td><td>' + r.status + '</td><td>' + escapeHtml(r.note) + '</td></tr>').join('');
+}
+$('btnDownloadReport').onclick = () => {
+  const lines = ['ID,Nama,Nomor,Status,Keterangan', ...reportRows.map(r =>
+    [r.id, r.name, r.number, r.status, r.note].map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(','))];
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'laporan-demo.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+function updateQuotaChip() { $('quotaChip').textContent = 'Kuota demo: ' + Math.max(0, FREE_LIMIT - quotaUsed) + '/' + FREE_LIMIT; }
+
+// ---------- Init ----------
+renderManualTable();
+renderRecipients();
+updateQuotaChip();
+</script>
+</body>
+</html>

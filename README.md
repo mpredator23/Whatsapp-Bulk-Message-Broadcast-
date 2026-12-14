@@ -82,6 +82,7 @@ Pilih salah satu dari tiga tab pada kotak **Sumber Data**:
 * **Tema Gelap / Terang:** Klik tombol ikon bulan/matahari di pojok kanan atas untuk mengganti warna tema layar (pilihan tersimpan otomatis di browser).
 * **Tombol Read Me:** Klik tombol **Read Me** di samping tombol tema untuk membuka dokumen panduan ini dalam format PDF langsung di tab browser.
 * **Desain Responsif:** Tampilan layar menyesuaikan ukuran perangkat komputer (desktop) maupun ponsel (smartphone) secara otomatis.
+* **Demo Interaktif:** Halaman `demo.html` menyimulasikan alur aplikasi (sumber data, personalisasi, kirim, laporan) tanpa backend, login, atau WhatsApp nyata — cocok untuk portfolio. Semua data pada demo bersifat fiktif.
 * **Hubungi Developer:** Tombol WhatsApp melayang di pojok kanan bawah membuka chat langsung ke developer, berguna saat server nonaktif. Jika login/daftar gagal karena server mati, aplikasi menampilkan peringatan "Server sedang nonaktif, silahkan hubungi developer untuk mengaktifkan server".
 
 ---

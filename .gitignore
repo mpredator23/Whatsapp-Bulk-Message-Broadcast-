@@ -1,8 +1,7 @@
 # Dependencies
 node_modules/
 
-# Backend source code (tidak boleh di-push ke GitHub; backend jalan lokal saja)
-server.js
+# Backend source code (backend jalan lokal saja; server.js di-track untuk versi normalisasi nomor)
 auth.js
 util.js
 idle.js

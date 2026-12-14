@@ -1238,10 +1238,25 @@ function normalizeNumberClient(raw) {
   let s = String(raw || '').trim();
   if (!s) return null;
   if (/e/i.test(s) || (s.includes('.') && /^\d+(\.\d+)(e[+-]?\d+)?$/i.test(s))) { const num = Number(s); if (Number.isFinite(num)) s = String(Math.trunc(num)); }
-  let n = s.replace(/[^\d+]/g, '');
+  let n = s.replace(/^[\s.]+/, '');
+  if (n.startsWith('00+')) n = n.slice(2);
+  n = n.replace(/[^\d+]/g, '');
   if (n.startsWith('+')) n = n.slice(1);
-  if (n.startsWith('0')) n = '62' + n.slice(1);
-  if (!n.startsWith('62') && n.length <= 10) n = '62' + n;
+  if (n.startsWith('62')) {
+    n = n.slice(2);
+    if (n.startsWith('0')) n = n.slice(1);
+    n = '62' + n;
+  } else if (n.startsWith('00')) {
+    const rest = n.slice(2);
+    if (rest.startsWith('62')) { let local = rest.slice(2); if (local.startsWith('0')) local = local.slice(1); n = '62' + local; }
+    else n = '62' + rest;
+  } else if (n.startsWith('0')) {
+    n = '62' + n.slice(1);
+  } else if (/^8\d{9,10}$/.test(n)) {
+    n = '62' + n;
+  } else if (n.length <= 10) {
+    n = '62' + n;
+  }
   if (!/^\d{8,15}$/.test(n)) return null;
   return n;
 }

@@ -116,3 +116,17 @@ Bagian ini ditujukan bagi pengembang atau administrator yang melakukan instalasi
 * **Pengiriman & Dokumen:** `POST /api/send` (memproses antrean pengiriman, personalisasi variabel `{Kolom}`, pemendek URL `/s/:id`, dan opsi pengiriman `sendSeen: false`) serta `GET /api/readme.pdf` (merender file `README.md` menjadi PDF menggunakan Puppeteer/Chrome).
 
 > **Aturan Pemeliharaan:** Selalu perbarui file `README.md` ini setiap kali ada perubahan fitur atau struktur kode di dalam proyek.
+
+---
+
+## 6. Disclaimer
+
+* Proyek ini **bukan produk resmi WhatsApp/Meta** dan tidak berafiliasi dengan WhatsApp maupun Meta.
+* Pengiriman massal berisiko **pemblokiran nomor**. Gunakan jeda yang wajar, kirim hanya ke penerima yang menyetujui, dan patuhi Ketentuan Layanan WhatsApp serta peraturan yang berlaku.
+* Perangkat lunak disediakan **"sebagaimana adanya"** tanpa jaminan apa pun. Pengguna bertanggung jawab penuh atas isi pesan, daftar penerima, dan akibat penggunaannya.
+* Data disimpan **lokal** di komputer pengguna. Jangan bagikan file `.env` atau folder sesi `.wwebjs_auth`.
+
+---
+
+© 2026 Miftahul Ulum (M-PreDator23). Seluruh hak cipta dilindungi.
+Dilarang menyalin, mendistribusikan, atau memodifikasi tanpa izin tertulis dari pemilik.

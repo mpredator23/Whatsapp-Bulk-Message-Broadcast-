@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Whatsapp Bulk Messages System - broadcast WhatsApp messages from a Google Sheet list",
   "main": "server.js",
+  "license": "UNLICENSED",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
